@@ -3,7 +3,7 @@
 <title>Bilan LinkedIn du lundi</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caladea:ital,wght@0,400;0,700;1,400;1,700&family=Montserrat:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261012b">
+<link rel="stylesheet" href="styles.css?v=20261123">
 
 <div class="bar">
   <div class="bar-in">
@@ -17,6 +17,18 @@
     <div class="tools">
       <button class="btn" id="calbtn" type="button" aria-pressed="false">Calendrier</button>
       <button class="btn" id="present" type="button">Présenter</button>
+      <div class="login-wrap">
+        <button class="btn" id="loginbtn" type="button">🔒 Connexion</button>
+        <form id="login-form" class="login-pop" hidden>
+          <input type="email" id="login-email" placeholder="Email" autocomplete="username" required>
+          <input type="password" id="login-pass" placeholder="Mot de passe" autocomplete="current-password" required>
+          <div class="login-pop-btns">
+            <button type="submit" class="pbtn solid">OK</button>
+            <button type="button" id="login-cancel" class="pbtn">Annuler</button>
+          </div>
+          <p id="login-err" class="login-err" hidden></p>
+        </form>
+      </div>
     </div>
   </div>
 </div>
@@ -49,6 +61,6 @@ firebase.initializeApp({
   appId: "1:128425576901:web:8905511f153e56481a23ac"
 });
 </script>
-<script src="script.js?v=202610048"></script>
+<script src="script.js?v=20261123"></script>
 
 </html>

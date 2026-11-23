@@ -401,7 +401,7 @@ function volBars(items){const max=Math.max(...items.map(x=>x[1]),1);
 function donut(items,total,centerVal,centerLabel,hideCenter,ariaLabel,noGap){const R=62,SW=22,C=2*Math.PI*R;let off=0,g='';const nz=items.filter(x=>x[1]>0);
   nz.forEach(([n,v,c])=>{const len=Math.max(0,C*v/total-(noGap||nz.length<=1?0:3));g+=`<circle cx="80" cy="80" r="${R}" fill="none" stroke="${c}" stroke-width="${SW}" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 80 80)" data-tip="${n} · <b>${v}</b>"/>`;off+=C*v/total;});
   return `<svg viewBox="0 0 160 160" role="img" aria-label="${ariaLabel||'Répartition des interactions'}"><circle cx="80" cy="80" r="${R}" fill="none" stroke="var(--surface-2)" stroke-width="${SW}"/>${g}${hideCenter?'':`<text x="80" y="84" text-anchor="middle" font-size="34" font-weight="700" fill="var(--ink)" font-family="Cambria,Caladea,Georgia,serif">${fmt(centerVal??total)}</text><text x="80" y="104" text-anchor="middle" font-size="11" fill="var(--ink-3)" font-family="Cambria,Caladea,Georgia,serif">${centerLabel??'au total'}</text>`}</svg>`;}
-const AUD_COL=['var(--accent-4)','var(--accent-3)','var(--lime)','var(--pink)','var(--peri)'];
+const AUD_COL=['var(--accent-4)','var(--accent-3)','var(--lime)','var(--pink)','var(--accent)'];
 function audChart(t,list,tr){
   if(!list||!list.length)return '';
   const top=list.slice(0,5).map(([n,v],i)=>[tr(n),v,AUD_COL[i]]);
@@ -511,12 +511,24 @@ $('#present').addEventListener('click',()=>{
   try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{});}catch(_){}
 });
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('present')){document.body.classList.remove('present');$('#present').textContent='Présenter';}});
+function updateLoginBtn(){$('#loginbtn').textContent=isAdmin?'🔓 Déconnexion':'🔒 Connexion';}
+$('#loginbtn').addEventListener('click',()=>{
+  if(isAdmin){firebase.auth().signOut();return;}
+  $('#login-form').hidden=!$('#login-form').hidden;
+  if(!$('#login-form').hidden)$('#login-email').focus();
+});
+$('#login-cancel').addEventListener('click',()=>{$('#login-form').hidden=true;$('#login-err').hidden=true;});
+$('#login-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  try{await firebase.auth().signInWithEmailAndPassword($('#login-email').value,$('#login-pass').value);$('#login-form').hidden=true;$('#login-err').hidden=true;$('#login-form').reset();}
+  catch(err){$('#login-err').hidden=false;$('#login-err').textContent="Email ou mot de passe incorrect.";}
+});
 const tip=$('#tip');
 document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.hidden=true;return;}tip.innerHTML=t.dataset.tip;tip.hidden=false;tip.style.left=Math.max(8,Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY-tip.offsetHeight-12)+'px';});
 
 try{const c=JSON.parse(localStorage.getItem('li-dash-cache')||'[]');if(Array.isArray(c))posts=c;}catch(e){}
 render();
-try{firebase.auth().onAuthStateChanged(u=>{isAdmin=!!u;if(view==='cal')renderCal();});}catch(e){}
+try{firebase.auth().onAuthStateChanged(u=>{isAdmin=!!u;updateLoginBtn();render();});}catch(e){}
 (async()=>{
   try{db=await window.claude?.use?.('db');}catch(e){db=null;}
   if(!db){try{db=firebase.firestore();}catch(e){db=null;}}
