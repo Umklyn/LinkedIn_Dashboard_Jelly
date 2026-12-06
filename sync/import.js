@@ -40,5 +40,12 @@ if(!dry){admin.initializeApp({credential:admin.credential.cert(require(keyPath))
       console.log(`✓ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions)`);ok++;
     }catch(e){console.error(`✗ ${f} : ${e.message}`);}
   }
+  // taille du réseau relevée sur le profil LinkedIn : exports/profile.json {"followers":1436,"connections":"500+"}
+  const profFile=path.join(dir,'profile.json');
+  if(!dry&&fs.existsSync(profFile)){
+    const prof=JSON.parse(fs.readFileSync(profFile,'utf8'));
+    await admin.firestore().doc('cal/plan').set({network:{...prof,at:new Date().toISOString()}},{merge:true});
+    console.log(`réseau : ${prof.followers} abonnés enregistrés.`);
+  }
   console.log(`${ok} importé(s), ${skipped} ignoré(s).`);
 })();

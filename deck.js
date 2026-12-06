@@ -18,13 +18,16 @@ let deckDraft={},dkPreview=false,deckValidate=true;
 try{const v=localStorage.getItem('li-deck-validate');if(v!==null)deckValidate=v==='1';}catch(e){}
 const dkPending=()=>Object.keys(deckDraft).length;
 addEventListener('beforeunload',e=>{if(dkPending()){e.preventDefault();e.returnValue='';}});
+// Taille du réseau : {followers, connections, at}, relevée sur le profil LinkedIn (cal/plan.network)
+let liNetwork=null;
+try{liNetwork=JSON.parse(localStorage.getItem('li-network')||'null');}catch(e){}
 // Les chiffres de la présentation sont une photo du bilan, mise à jour seulement via le bouton « Mettre à jour les stats ».
 let deckSnap=null;
 try{deckSnap=JSON.parse(localStorage.getItem('li-deck-snap')||'null');}catch(e){}
 function saveDeckSnap(){try{localStorage.setItem('li-deck-snap',JSON.stringify(deckSnap));}catch(e){}dkWrite('deckSnap',deckSnap);}
 const DK_SNAP_FIELDS=['id','date','origDate','calDate','url','impressions','reached','engagements','reactions','comments','reposts','profileViews','followers','networkPct','networkInPct'];
 function deckTakeSnap(){
-  deckSnap=JSON.parse(JSON.stringify({at:new Date().toISOString(),posts:sorted().map(p=>{const o={};DK_SNAP_FIELDS.forEach(k=>{if(p[k]!==undefined&&p[k]!==null)o[k]=p[k];});o.title=titleOf(p);o.demographics=toFsDemo(p.demographics);return o;})}));
+  deckSnap=JSON.parse(JSON.stringify({at:new Date().toISOString(),network:liNetwork||null,posts:sorted().map(p=>{const o={};DK_SNAP_FIELDS.forEach(k=>{if(p[k]!==undefined&&p[k]!==null)o[k]=p[k];});o.title=titleOf(p);o.demographics=toFsDemo(p.demographics);return o;})}));
   saveDeckSnap();
 }
 function deckPosts(){
@@ -32,7 +35,7 @@ function deckPosts(){
   return deckSnap.posts.map(p=>({...p,snapTitle:p.title,demographics:fromFsDemo(p.demographics)})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 }
 const dkSigRow=(p,t)=>[p.id,p.date,p.impressions,p.reached,p.engagements,p.reactions,p.comments,p.reposts,p.profileViews,p.followers,p.networkPct??null,t];
-function deckStale(){return JSON.stringify(sorted().map(p=>dkSigRow(p,titleOf(p))))!==JSON.stringify(((deckSnap&&deckSnap.posts)||[]).map(p=>dkSigRow(p,p.title)));}
+function deckStale(){return JSON.stringify(sorted().map(p=>dkSigRow(p,titleOf(p))))!==JSON.stringify(((deckSnap&&deckSnap.posts)||[]).map(p=>dkSigRow(p,p.title)))||((liNetwork&&liNetwork.followers)||null)!==((deckSnap&&deckSnap.network&&deckSnap.network.followers)||null);}
 function saveDeckImgs(){try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(e){}dkWrite('deckImgs',deckImgs);}
 
 const DKC={brand:'5C0530',orange:'FF3D00',peri:'7280F0',lime:'B9E27A',pink:'F9C0E6',bg:'FDFAE8',surf:'FFFEF6',surf2:'F3EED6',line:'E9E2C6',ink2:'6B5360',ink3:'9A8A90',good:'2E7D4F',bad:'D23A0E',periSoft:'E3E6FC',limeDark:'7BAF3A',white:'FFFFFF'};
@@ -87,6 +90,7 @@ function deckDefaults(s){
     'obj-eyebrow':'Bilan de stage · Publicis Groupe Belgium','vis-eyebrow':'Visibilité','mois-eyebrow':'Évolution','posts-eyebrow':'Hebdomadaire',
     'top-eyebrow':'Classement','aud-eyebrow':'Audience','retours-eyebrow':'Retours','concl-eyebrow':'Pour finir',
     'vis-note-title':'Ce que j’en retiens','mois-note-title':'Lecture','top-chart-title':'Impressions par post','top-note-title':'Ce qui ressort',
+    'cover-network':'','cover-network-label':'',
     'cover-title':'Bilan LinkedIn de mon stage',
     'cover-sub':'Jelisa Harris · Publicis Groupe Belgium',
     'cover-meta':n?`${n} publications · du ${dateFr(s[0].date,{day:'numeric',month:'long'})} au ${dateFr(s[n-1].date)}`:'',
@@ -172,9 +176,11 @@ function deckSpecs(s){
 
   /* 0 · couverture : titre et chiffres clés à gauche, panneau crème avec les visuels Publicis à droite */
   {
-    const kc=[[fmt(tot.impressions),'Impressions'],[fmt(tot.reached),'Personnes touchées'],[pctFmt(rate(tot)),'Engagement moyen'],[String(n),n>1?'Publications':'Publication']];
+    const net=(deckSnap&&deckSnap.network)||liNetwork,manual=T('cover-network');
+    const netCard=manual?[manual,T('cover-network-label')||'Personnes dans mon réseau']:net&&net.followers?[fmt(net.followers),T('cover-network-label')||'Mon réseau (abonnés)']:[String(n),n>1?'Publications':'Publication'];
+    const kc=[[fmt(tot.impressions),'Impressions'],[fmt(tot.reached),'Personnes touchées'],[pctFmt(rate(tot)),'Engagement moyen'],netCard];
     const kw=(7.3-3*0.12)/4;
-    add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte')],[
+    add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte'),F('cover-network','Taille du réseau : nombre à afficher (laisse vide pour reprendre LinkedIn)',1),F('cover-network-label','Libellé de la carte réseau (vide = « Mon réseau (abonnés) »)',1)],[
       G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
       G('lion','Tête de lion',{k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'}),
       G('sticker','Sticker « Liberté »',{k:'img',src:'Publicis-tags/image 3.png',x:9.1,y:5.15,w:3.5,h:1.25,fit:'contain'}),

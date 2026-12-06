@@ -560,6 +560,7 @@ try{firebase.auth().onAuthStateChanged(u=>{isAdmin=!!u;updateLoginBtn();render()
     if(d&&d.deckImgs&&JSON.stringify(d.deckImgs)!==JSON.stringify(deckImgs)){deckImgs=d.deckImgs;try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(_){}deckChanged=true;}
     if(d&&d.deckSnap&&JSON.stringify(d.deckSnap)!==JSON.stringify(deckSnap)){deckSnap=d.deckSnap;try{localStorage.setItem('li-deck-snap',JSON.stringify(deckSnap));}catch(_){}deckChanged=true;}
     if(d&&d.deckLayout!==undefined&&JSON.stringify(d.deckLayout)!==JSON.stringify(deckLayout)){deckLayout=d.deckLayout||{};try{localStorage.setItem('li-deck-layout',JSON.stringify(deckLayout));}catch(_){}deckChanged=true;}
+    if(d&&d.network&&JSON.stringify(d.network)!==JSON.stringify(liNetwork)){liNetwork=d.network;try{localStorage.setItem('li-network',JSON.stringify(liNetwork));}catch(_){}deckChanged=true;}
     // la base en ligne fait foi : si la photo a été supprimée là-bas, on la retire aussi ici
     else if(d&&!d.deckSnap&&deckSnap&&!sn.metadata.hasPendingWrites&&!sn.metadata.fromCache){deckSnap=null;try{localStorage.removeItem('li-deck-snap');}catch(_){}deckChanged=true;}
     if(deckChanged&&tab==='deck'&&view!=='cal'&&!/TEXTAREA/.test(document.activeElement?.tagName||''))render();
