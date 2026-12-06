@@ -64,7 +64,7 @@ function deckDefaults(s){
     'thanks-contact':'Jelisa Harris · Publicis Groupe Belgium',
     'obj-title':'Faire connaître la vie en agence auprès des étudiants et des jeunes professionnels, depuis mon profil LinkedIn',
     'obj-1':'**Visibilité** : rendre visible le quotidien de l’équipe Search chez Publicis Groupe Belgium auprès d’une cible étudiante et junior',
-    'obj-2':'**Authenticité** : publier régulièrement, à la première personne, à partir de ce que je vis et apprends pendant mon stage',
+    'obj-2':'**Authenticité** : montrer concrètement les sujets sur lesquels je travaille (Google Ads, SEA, GEO, reporting), tels que je les découvre en stage',
     'obj-3':'**Réseau** : toucher des étudiants, des profils en reconversion et des professionnels du digital, au-delà de mon cercle direct',
     'vis-title':'Une portée solide et régulière sur LinkedIn',
     'vis-intro':`Sur **${n} semaines** de publication, mes posts cumulent **${fmt(tot.impressions)} impressions** et ont touché **${fmt(tot.reached)} personnes**, soit environ ${(tot.reached?tot.impressions/tot.reached:0).toLocaleString('fr-BE',{minimumFractionDigits:1,maximumFractionDigits:1})} impressions par personne.`,
