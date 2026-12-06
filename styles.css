@@ -283,3 +283,16 @@ tr.cur td{background:var(--peri-soft)}
 .deck-img img{max-height:130px;border:1px solid var(--line);border-radius:6px}
 @media (max-width:860px){.deck-slide{grid-template-columns:1fr}}
 .deck-stale{color:var(--orange);font-size:13px}
+
+.deck-prev[data-play]{cursor:pointer}
+body.dp-open{overflow:hidden}
+#deck-play{position:fixed;inset:0;z-index:9999;background:#17060f;outline:none;cursor:default}
+#deck-play.dp-hide{cursor:none}
+#deck-play .dp-stage{position:absolute;inset:0;overflow:hidden}
+#deck-play .dk-slide{box-shadow:0 10px 40px rgba(0,0,0,.45)}
+#deck-play .dp-ui{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);color:#fff;padding:5px 10px;border-radius:999px;font:600 14px var(--font-body);transition:opacity .3s}
+#deck-play.dp-hide .dp-ui{opacity:0;pointer-events:none}
+#deck-play .dp-ui button{background:none;border:0;color:#fff;font-size:22px;line-height:1;width:36px;height:36px;border-radius:50%;cursor:pointer}
+#deck-play .dp-ui button:hover:not(:disabled){background:rgba(255,255,255,.18)}
+#deck-play .dp-ui button:disabled{opacity:.35;cursor:default}
+#deck-play .dp-count{min-width:62px;text-align:center}

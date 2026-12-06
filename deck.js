@@ -436,7 +436,7 @@ function renderDeck(liveS,p){
   deckSpecsCur=deckSpecs(s);
   const D=deckDefaults(s);
   const cards=deckSpecsCur.map((sp,i)=>`<section class="card deck-slide" data-slide="${sp.id}">
-    <div class="deck-prev" data-prev="${sp.id}">${dkSlideHtml(sp)}</div>
+    <div class="deck-prev" data-prev="${sp.id}" data-play="${i}" title="Cliquer pour présenter à partir de cette diapo">${dkSlideHtml(sp)}</div>
     <div class="deck-fields"><h3>${i+1}. ${esc(sp.title)}</h3>${sp.fields.map(f=>{const v=deckNotes[f.key]!==undefined?deckNotes[f.key]:(D[f.key]||'');
       return isAdmin?`<label class="deck-f">${esc(f.label)}<textarea data-deck="${esc(f.key)}" rows="${f.rows}">${esc(v)}</textarea><button type="button" class="deck-reset" data-reset="${esc(f.key)}" ${deckNotes[f.key]===undefined?'hidden':''}>↺ Remettre le texte proposé</button></label>`
         :'';}).join('')}${isAdmin?'':'<p class="muted">Connecte-toi pour modifier les textes.</p>'}</div></section>`).join('');
@@ -445,7 +445,7 @@ function renderDeck(liveS,p){
     ${deckImgs.length<4?`<label class="pbtn" for="deck-img-file">+ Ajouter une capture</label><input type="file" id="deck-img-file" accept="image/*" multiple hidden>`:''}</div></section>`:'';
   $('#main').innerHTML=`<div style="display:grid;gap:18px">
     <section class="card deck-head"><div><h2>Présentation</h2><span class="muted">${deckSpecsCur.length} diapos · ${deckSnap?`stats du ${new Date(deckSnap.at).toLocaleString('fr-BE',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}`:'stats en direct'}</span>${deckSnap&&deckStale()?`<br><b class="deck-stale">Le bilan a changé depuis${isAdmin?' : clique sur « Mettre à jour les stats »':''}.</b>`:''}</div>
-    <div class="deck-btns">${isAdmin?`<button type="button" class="pbtn${deckSnap&&deckStale()?' solid':''}" id="deck-upd">Mettre à jour les stats</button>`:''}<button type="button" class="pbtn solid" id="deck-pdf">Télécharger en PDF</button><button type="button" class="pbtn" id="deck-dl">Télécharger en PowerPoint (.pptx)</button></div></section>
+    <div class="deck-btns">${isAdmin?`<button type="button" class="pbtn${deckSnap&&deckStale()?' solid':''}" id="deck-upd">Mettre à jour les stats</button>`:''}<button type="button" class="pbtn solid" id="deck-play-btn">Lancer la présentation</button><button type="button" class="pbtn solid" id="deck-pdf">Télécharger en PDF</button><button type="button" class="pbtn" id="deck-dl">Télécharger en PowerPoint (.pptx)</button></div></section>
     <div id="deck-msg" class="muted" role="status" hidden></div>${cards}${retours}</div>`;
   dkFit();
   let tm;
@@ -456,6 +456,8 @@ function renderDeck(liveS,p){
   $('#main').querySelectorAll('[data-img-del]').forEach(b=>b.addEventListener('click',()=>{deckImgs.splice(+b.dataset.imgDel,1);saveDeckImgs();render();}));
   const fi=$('#deck-img-file');if(fi)fi.addEventListener('change',async e=>{for(const f of [...e.target.files]){if(deckImgs.length>=4)break;const d=await dkShrink(f);if(d)deckImgs.push(d);}saveDeckImgs();render();});
   const up=$('#deck-upd');if(up)up.addEventListener('click',()=>{deckTakeSnap();render();const m=$('#deck-msg');m.hidden=false;m.textContent=`Statistiques mises à jour d’après le bilan (${deckSnap.posts.length} post${deckSnap.posts.length>1?'s':''}).`;});
+  $('#deck-play-btn').addEventListener('click',()=>deckPlay(0));
+  $('#main').querySelectorAll('[data-play]').forEach(b=>b.addEventListener('click',()=>deckPlay(+b.dataset.play)));
   $('#deck-dl').addEventListener('click',deckDownload);$('#deck-pdf').addEventListener('click',deckDownloadPdf);
 }
 // remet à jour l'aperçu de la diapo qui contient le champ modifié
@@ -485,4 +487,36 @@ function deckDownload(){
 function deckDownloadPdf(){
   if(typeof html2canvas==='undefined'||!window.jspdf){const m=$('#deck-msg');m.hidden=false;m.textContent='Les librairies PDF n’ont pas pu se charger — vérifie ta connexion et recharge la page.';return;}
   dkRun('Création du PDF…','deck-pdf',say=>deckPdf(deckPosts(),{onProgress:(i,n)=>say(`Création du PDF… diapo ${i}/${n}`)}));
+}
+
+/* ---------- mode présentation (plein écran, sans télécharger) ---------- */
+function deckPlay(start){
+  if(document.getElementById('deck-play'))return;
+  const specs=deckSpecs(deckPosts());if(!specs.length)return;
+  let i=Math.max(0,Math.min(start||0,specs.length-1)),hideTm;
+  const ov=document.createElement('div');ov.id='deck-play';ov.tabIndex=-1;ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Présentation');
+  ov.innerHTML='<div class="dp-stage"></div><div class="dp-ui"><button type="button" data-dp="prev" aria-label="Diapo précédente">‹</button><span class="dp-count" aria-live="polite"></span><button type="button" data-dp="next" aria-label="Diapo suivante">›</button><button type="button" data-dp="close" aria-label="Quitter la présentation">✕</button></div>';
+  document.body.appendChild(ov);document.body.classList.add('dp-open');
+  const stage=ov.querySelector('.dp-stage');
+  const fit=()=>{const k=Math.min(innerWidth/1280,innerHeight/720),sl=stage.firstElementChild;if(sl){sl.style.transform=`scale(${k})`;sl.style.left=((innerWidth-1280*k)/2)+'px';sl.style.top=((innerHeight-720*k)/2)+'px';}};
+  const show=()=>{stage.innerHTML=dkSlideHtml(specs[i]);ov.querySelector('.dp-count').textContent=`${i+1} / ${specs.length}`;ov.querySelector('[data-dp="prev"]').disabled=i===0;ov.querySelector('[data-dp="next"]').disabled=i===specs.length-1;fit();};
+  const go=d=>{const n=Math.max(0,Math.min(specs.length-1,i+d));if(n!==i){i=n;show();}};
+  const wake=()=>{ov.classList.remove('dp-hide');clearTimeout(hideTm);hideTm=setTimeout(()=>ov.classList.add('dp-hide'),2500);};
+  let closed=false;
+  const close=()=>{if(closed)return;closed=true;clearTimeout(hideTm);document.removeEventListener('keydown',key,true);removeEventListener('resize',fit);document.removeEventListener('fullscreenchange',fs);ov.remove();document.body.classList.remove('dp-open');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});};
+  const fs=()=>{if(!document.fullscreenElement)close();};
+  const key=e=>{
+    const k=e.key;
+    if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(k)){go(1);}
+    else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(k)){go(-1);}
+    else if(k==='Home'){i=0;show();}else if(k==='End'){i=specs.length-1;show();}
+    else if(k==='Escape'){close();}else return;
+    e.preventDefault();e.stopPropagation();wake();};
+  document.addEventListener('keydown',key,true);addEventListener('resize',fit);document.addEventListener('fullscreenchange',fs);
+  ov.addEventListener('mousemove',wake);
+  ov.addEventListener('click',e=>{const b=e.target.closest('[data-dp]');if(b){const a=b.dataset.dp;if(a==='prev')go(-1);else if(a==='next')go(1);else close();return;}go(e.clientX<innerWidth/3?-1:1);wake();});
+  let sx=null;ov.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;},{passive:true});
+  ov.addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50){go(dx<0?1:-1);e.preventDefault();}});
+  show();wake();ov.focus();
+  if(ov.requestFullscreen)ov.requestFullscreen().catch(()=>{});
 }
