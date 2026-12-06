@@ -7,6 +7,21 @@ let deckNotes={},deckImgs=[];
 try{deckNotes=JSON.parse(localStorage.getItem('li-deck')||'{}')||{};}catch(e){}
 try{deckImgs=JSON.parse(localStorage.getItem('li-deck-imgs')||'[]')||[];}catch(e){}
 function saveDeck(){try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(e){}if(db){db.doc('cal/plan').set({deck:deckNotes},{merge:true}).catch(()=>{});}}
+// Les chiffres de la présentation sont une photo du bilan, mise à jour seulement via le bouton « Mettre à jour les stats ».
+let deckSnap=null;
+try{deckSnap=JSON.parse(localStorage.getItem('li-deck-snap')||'null');}catch(e){}
+function saveDeckSnap(){try{localStorage.setItem('li-deck-snap',JSON.stringify(deckSnap));}catch(e){}if(db){db.doc('cal/plan').set({deckSnap},{merge:true}).catch(()=>{});}}
+const DK_SNAP_FIELDS=['id','date','origDate','calDate','url','impressions','reached','engagements','reactions','comments','reposts','profileViews','followers','networkPct','networkInPct'];
+function deckTakeSnap(){
+  deckSnap=JSON.parse(JSON.stringify({at:new Date().toISOString(),posts:sorted().map(p=>{const o={};DK_SNAP_FIELDS.forEach(k=>{if(p[k]!==undefined&&p[k]!==null)o[k]=p[k];});o.title=titleOf(p);o.demographics=toFsDemo(p.demographics);return o;})}));
+  saveDeckSnap();
+}
+function deckPosts(){
+  if(!(deckSnap&&deckSnap.posts&&deckSnap.posts.length))return sorted();
+  return deckSnap.posts.map(p=>({...p,snapTitle:p.title,demographics:fromFsDemo(p.demographics)})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+}
+const dkSigRow=(p,t)=>[p.id,p.date,p.impressions,p.reached,p.engagements,p.reactions,p.comments,p.reposts,p.profileViews,p.followers,p.networkPct??null,t];
+function deckStale(){return JSON.stringify(sorted().map(p=>dkSigRow(p,titleOf(p))))!==JSON.stringify(((deckSnap&&deckSnap.posts)||[]).map(p=>dkSigRow(p,p.title)));}
 function saveDeckImgs(){try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(e){}if(db){db.doc('cal/plan').set({deckImgs},{merge:true}).catch(()=>{});}}
 
 const DKC={brand:'5C0530',orange:'FF3D00',peri:'7280F0',lime:'B9E27A',pink:'F9C0E6',bg:'FDFAE8',surf:'FFFEF6',surf2:'F3EED6',line:'E9E2C6',ink2:'6B5360',ink3:'9A8A90',good:'2E7D4F',bad:'D23A0E',periSoft:'E3E6FC',limeDark:'7BAF3A',white:'FFFFFF'};
@@ -22,7 +37,7 @@ const dkNorm=s=>Array.from(String(s||'')).map(ch=>{const c=ch.codePointAt(0);
   if(c>=0x1D5EE&&c<=0x1D607)return String.fromCharCode(97+c-0x1D5EE);
   if(c>=0x1D7EC&&c<=0x1D7F5)return String.fromCharCode(48+c-0x1D7EC);
   return ch;}).join('').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/\s{2,}/g,' ').trim();
-const dkTitle=p=>dkNorm(titleOf(p));
+const dkTitle=p=>dkNorm(p.snapTitle||titleOf(p));
 const dkRuns=str=>String(str).split('**').map((t,i)=>({t,b:i%2===1})).filter(r=>r.t!=='');
 const dkK=v=>v>=1000?(v/1000).toLocaleString('fr-BE',{maximumFractionDigits:1})+' K':String(Math.round(v));
 
@@ -399,7 +414,9 @@ async function deckPdf(s,opts={}){
 
 /* ---------- onglet ---------- */
 let deckSpecsCur=[];
-function renderDeck(s,p){
+function renderDeck(liveS,p){
+  if(!deckSnap&&isAdmin&&liveS.length)deckTakeSnap();
+  const s=deckPosts();
   $('#head').innerHTML=`<div style="display:grid;gap:4px"><span class="eyebrow">Présentation · Bilan LinkedIn.</span><h1>Présentation</h1></div>`;
   deckSpecsCur=deckSpecs(s);
   const D=deckDefaults(s);
@@ -412,8 +429,8 @@ function renderDeck(s,p){
     <div class="deck-imgs">${deckImgs.map((src,i)=>`<div class="deck-img"><img src="${src}" alt=""><button type="button" class="pbtn" data-img-del="${i}">Retirer</button></div>`).join('')}</div>
     ${deckImgs.length<4?`<label class="pbtn" for="deck-img-file">+ Ajouter une capture</label><input type="file" id="deck-img-file" accept="image/*" multiple hidden>`:''}</div></section>`:'';
   $('#main').innerHTML=`<div style="display:grid;gap:18px">
-    <section class="card deck-head"><div><h2>Présentation</h2><span class="muted">${deckSpecsCur.length} diapos · aperçu ci-dessous, textes modifiables</span></div>
-    <div class="deck-btns"><button type="button" class="pbtn solid" id="deck-pdf">Télécharger en PDF</button><button type="button" class="pbtn" id="deck-dl">Télécharger en PowerPoint (.pptx)</button></div></section>
+    <section class="card deck-head"><div><h2>Présentation</h2><span class="muted">${deckSpecsCur.length} diapos · ${deckSnap?`stats du ${new Date(deckSnap.at).toLocaleString('fr-BE',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}`:'stats en direct'}</span>${deckSnap&&deckStale()?`<br><b class="deck-stale">Le bilan a changé depuis${isAdmin?' : clique sur « Mettre à jour les stats »':''}.</b>`:''}</div>
+    <div class="deck-btns">${isAdmin?`<button type="button" class="pbtn${deckSnap&&deckStale()?' solid':''}" id="deck-upd">Mettre à jour les stats</button>`:''}<button type="button" class="pbtn solid" id="deck-pdf">Télécharger en PDF</button><button type="button" class="pbtn" id="deck-dl">Télécharger en PowerPoint (.pptx)</button></div></section>
     <div id="deck-msg" class="muted" role="status" hidden></div>${cards}${retours}</div>`;
   dkFit();
   let tm;
@@ -423,11 +440,12 @@ function renderDeck(s,p){
   $('#main').querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',()=>{delete deckNotes[b.dataset.reset];saveDeck();render();}));
   $('#main').querySelectorAll('[data-img-del]').forEach(b=>b.addEventListener('click',()=>{deckImgs.splice(+b.dataset.imgDel,1);saveDeckImgs();render();}));
   const fi=$('#deck-img-file');if(fi)fi.addEventListener('change',async e=>{for(const f of [...e.target.files]){if(deckImgs.length>=4)break;const d=await dkShrink(f);if(d)deckImgs.push(d);}saveDeckImgs();render();});
+  const up=$('#deck-upd');if(up)up.addEventListener('click',()=>{deckTakeSnap();render();const m=$('#deck-msg');m.hidden=false;m.textContent=`Statistiques mises à jour d’après le bilan (${deckSnap.posts.length} post${deckSnap.posts.length>1?'s':''}).`;});
   $('#deck-dl').addEventListener('click',deckDownload);$('#deck-pdf').addEventListener('click',deckDownloadPdf);
 }
 // remet à jour l'aperçu de la diapo qui contient le champ modifié
 function dkRefresh(key){
-  const s=sorted();const specs=deckSpecs(s);
+  const s=deckPosts();const specs=deckSpecs(s);
   specs.forEach((sp,i)=>{if(sp.fields.some(f=>f.key===key)){const box=document.querySelector(`[data-prev="${sp.id}"]`);if(box){box.innerHTML=dkSlideHtml(sp);dkFit();}deckSpecsCur[i]=sp;}});
 }
 function dkFit(){document.querySelectorAll('.deck-prev').forEach(b=>{const k=b.clientWidth/1280;const sl=b.firstElementChild;if(sl)sl.style.transform=`scale(${k})`;});}
@@ -447,9 +465,9 @@ async function dkRun(label,btnId,fn){
 }
 function deckDownload(){
   if(typeof PptxGenJS==='undefined'){const m=$('#deck-msg');m.hidden=false;m.textContent='La librairie PowerPoint n’a pas pu se charger — vérifie ta connexion et recharge la page.';return;}
-  dkRun('Création du PowerPoint…','deck-dl',()=>deckBuild(PptxGenJS,sorted()));
+  dkRun('Création du PowerPoint…','deck-dl',()=>deckBuild(PptxGenJS,deckPosts()));
 }
 function deckDownloadPdf(){
   if(typeof html2canvas==='undefined'||!window.jspdf){const m=$('#deck-msg');m.hidden=false;m.textContent='Les librairies PDF n’ont pas pu se charger — vérifie ta connexion et recharge la page.';return;}
-  dkRun('Création du PDF…','deck-pdf',say=>deckPdf(sorted(),{onProgress:(i,n)=>say(`Création du PDF… diapo ${i}/${n}`)}));
+  dkRun('Création du PDF…','deck-pdf',say=>deckPdf(deckPosts(),{onProgress:(i,n)=>say(`Création du PDF… diapo ${i}/${n}`)}));
 }

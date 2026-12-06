@@ -282,3 +282,4 @@ tr.cur td{background:var(--peri-soft)}
 .deck-img{display:grid;gap:6px;justify-items:start}
 .deck-img img{max-height:130px;border:1px solid var(--line);border-radius:6px}
 @media (max-width:860px){.deck-slide{grid-template-columns:1fr}}
+.deck-stale{color:var(--orange);font-size:13px}
