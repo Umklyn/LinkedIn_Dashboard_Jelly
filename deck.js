@@ -6,7 +6,13 @@
 let deckNotes={},deckImgs=[];
 try{deckNotes=JSON.parse(localStorage.getItem('li-deck')||'{}')||{};}catch(e){}
 try{deckImgs=JSON.parse(localStorage.getItem('li-deck-imgs')||'[]')||[];}catch(e){}
-function saveDeck(){try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(e){}if(db){db.doc('cal/plan').set({deck:deckNotes},{merge:true}).catch(()=>{});}}
+// update() remplace le champ en entier ; set+merge garderait les clés supprimées (ex. texte remis à la valeur proposée)
+function dkWrite(field,val){if(!db)return;const r=db.doc('cal/plan');r.update({[field]:val}).catch(()=>r.set({[field]:val},{merge:true}).catch(()=>{}));}
+function saveDeck(){try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(e){}dkWrite('deck',deckNotes);}
+// Mise en page : {idDiapo:{idBloc:{dx,dy,hide}}} (déplacements en pouces, blocs retirés)
+let deckLayout={},dkEditId=null;
+try{deckLayout=JSON.parse(localStorage.getItem('li-deck-layout')||'{}')||{};}catch(e){}
+function saveLayout(){try{localStorage.setItem('li-deck-layout',JSON.stringify(deckLayout));}catch(e){}dkWrite('deckLayout',deckLayout);}
 // Mode validation : les modifications de texte restent des brouillons tant qu'elles ne sont pas validées
 let deckDraft={},dkPreview=false,deckValidate=true;
 try{const v=localStorage.getItem('li-deck-validate');if(v!==null)deckValidate=v==='1';}catch(e){}
@@ -15,7 +21,7 @@ addEventListener('beforeunload',e=>{if(dkPending()){e.preventDefault();e.returnV
 // Les chiffres de la présentation sont une photo du bilan, mise à jour seulement via le bouton « Mettre à jour les stats ».
 let deckSnap=null;
 try{deckSnap=JSON.parse(localStorage.getItem('li-deck-snap')||'null');}catch(e){}
-function saveDeckSnap(){try{localStorage.setItem('li-deck-snap',JSON.stringify(deckSnap));}catch(e){}if(db){db.doc('cal/plan').set({deckSnap},{merge:true}).catch(()=>{});}}
+function saveDeckSnap(){try{localStorage.setItem('li-deck-snap',JSON.stringify(deckSnap));}catch(e){}dkWrite('deckSnap',deckSnap);}
 const DK_SNAP_FIELDS=['id','date','origDate','calDate','url','impressions','reached','engagements','reactions','comments','reposts','profileViews','followers','networkPct','networkInPct'];
 function deckTakeSnap(){
   deckSnap=JSON.parse(JSON.stringify({at:new Date().toISOString(),posts:sorted().map(p=>{const o={};DK_SNAP_FIELDS.forEach(k=>{if(p[k]!==undefined&&p[k]!==null)o[k]=p[k];});o.title=titleOf(p);o.demographics=toFsDemo(p.demographics);return o;})}));
@@ -27,7 +33,7 @@ function deckPosts(){
 }
 const dkSigRow=(p,t)=>[p.id,p.date,p.impressions,p.reached,p.engagements,p.reactions,p.comments,p.reposts,p.profileViews,p.followers,p.networkPct??null,t];
 function deckStale(){return JSON.stringify(sorted().map(p=>dkSigRow(p,titleOf(p))))!==JSON.stringify(((deckSnap&&deckSnap.posts)||[]).map(p=>dkSigRow(p,p.title)));}
-function saveDeckImgs(){try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(e){}if(db){db.doc('cal/plan').set({deckImgs},{merge:true}).catch(()=>{});}}
+function saveDeckImgs(){try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(e){}dkWrite('deckImgs',deckImgs);}
 
 const DKC={brand:'5C0530',orange:'FF3D00',peri:'7280F0',lime:'B9E27A',pink:'F9C0E6',bg:'FDFAE8',surf:'FFFEF6',surf2:'F3EED6',line:'E9E2C6',ink2:'6B5360',ink3:'9A8A90',good:'2E7D4F',bad:'D23A0E',periSoft:'E3E6FC',limeDark:'7BAF3A',white:'FFFFFF'};
 const DK_HEAD='Cambria',DK_BODY='Montserrat';
@@ -114,7 +120,8 @@ function deckDefaults(s){
 }
 
 /* ---------- description des diapos : même charte que le site (barre bordeaux, titres Cambria + filet orange, cartes, chiffres clés) ---------- */
-// items : {k:'rect'|'text'|'img'|'chart'|'table', x,y,w,h (pouces)…}
+// items : {k:'rect'|'text'|'img'|'chart'|'table', x,y,w,h (pouces)…}. Les éléments d'un même bloc partagent un groupe (g) :
+// c'est l'unité qu'on peut déplacer ou retirer dans « Modifier la mise en page » (deckLayout).
 function deckSpecs(s){
   const D=deckDefaults(s),T=key=>{const v=(dkPreview&&deckDraft[key]!==undefined)?deckDraft[key]:deckNotes[key];return String(v!==undefined?v:(D[key]||'')).trim();};
   const tot=deckTotals(s),months=monthlyGroups(s),n=s.length,avgRate=n?s.reduce((a,x)=>a+rate(x),0)/n:0;
@@ -123,6 +130,7 @@ function deckSpecs(s){
   const X0=0.6,FW=12.13;
   const specs=[];
   const F=(key,label,rows)=>({key,label,rows:rows||2});
+  const G=(name,label,...items)=>items.flat(Infinity).filter(Boolean).map(it=>({...it,g:name,gl:label}));
   const card=(x,y,w,h,o={})=>({k:'rect',x,y,w,h,fill:o.fill||DKC.surf,line:o.line||DKC.line,r:0.05});
   const txt=o=>o.text?[Object.assign({k:'text',s:12,c:DKC.ink2,f:'b'},o)]:[];
   const h2=(x,y,w,text)=>({k:'text',x,y,w,h:0.32,text,s:13,b:true,f:'h',c:DKC.brand,va:'middle'});
@@ -133,33 +141,49 @@ function deckSpecs(s){
   const frame=(eyebrow,title,big,tw)=>{
     const L=title.length,h=big?1.2:0.66,sz=big?(L>125?21:L>100?23:L>78?26:30):(L>70?20:L>46?24:28);
     return [
-      {k:'rect',x:0,y:0,w:DK_W,h:0.62,fill:DKC.brand},
-      {k:'img',src:'publicis-seal.png',x:X0,y:0.1,w:0.36,h:0.42,fit:'contain'},
-      {k:'text',x:1.08,y:0.1,w:5,h:0.42,text:'BILAN LINKEDIN',s:13,b:true,f:'h',c:DKC.orange,sp:2,va:'middle'},
-      {k:'text',x:7.6,y:0.1,w:5.13,h:0.42,text:period,s:10,c:DKC.pink,al:'right',va:'middle'},
-      {k:'text',x:0.88,y:0.82,w:9,h:0.26,text:String(eyebrow).toUpperCase(),s:10,b:true,c:DKC.orange,sp:2,va:'middle'},
-      {k:'rect',x:X0,y:1.1,w:0.08,h,fill:DKC.orange},
-      {k:'text',x:0.88,y:1.08,w:tw||11.85,h:h+0.04,text:title,s:sz,b:true,f:'h',c:DKC.brand,va:'middle'}];
+      G('bandeau','Bandeau du haut',
+        {k:'rect',x:0,y:0,w:DK_W,h:0.62,fill:DKC.brand},
+        {k:'img',src:'publicis-seal.png',x:X0,y:0.1,w:0.36,h:0.42,fit:'contain'},
+        {k:'text',x:1.08,y:0.1,w:5,h:0.42,text:'BILAN LINKEDIN',s:13,b:true,f:'h',c:DKC.orange,sp:2,va:'middle'},
+        {k:'text',x:7.6,y:0.1,w:5.13,h:0.42,text:period,s:10,c:DKC.pink,al:'right',va:'middle'}),
+      G('titre','Titre de la diapo',
+        {k:'text',x:0.88,y:0.82,w:9,h:0.26,text:String(eyebrow).toUpperCase(),s:10,b:true,c:DKC.orange,sp:2,va:'middle'},
+        {k:'rect',x:X0,y:1.1,w:0.08,h,fill:DKC.orange},
+        {k:'text',x:0.88,y:1.08,w:tw||11.85,h:h+0.04,text:title,s:sz,b:true,f:'h',c:DKC.brand,va:'middle'})];
   };
-  const add=(id,title,fields,items,bg,noFooter)=>specs.push({id,title,fields,items:items.flat(Infinity).filter(Boolean),bg:bg||DKC.bg,noFooter});
+  const bbox=it=>({x:it.x,y:it.y,w:it.w,h:it.h!==undefined?it.h:(it.rowH||0.3)*((it.rows||[]).length||1)});
+  const add=(id,title,fields,items,bg,noFooter)=>{
+    const flat=items.flat(Infinity).filter(Boolean).map(it=>({...it}));
+    const L=deckLayout[id]||{},groups={},order=[];
+    flat.forEach(it=>{if(!it.g)return;if(!groups[it.g]){groups[it.g]={name:it.g,label:it.gl,items:[]};order.push(it.g);}groups[it.g].items.push(it);});
+    order.forEach(nm=>{const o=L[nm]||{},g=groups[nm];if(o.hide){g.hidden=true;return;}const dx=o.dx||0,dy=o.dy||0;
+      if(dx||dy)g.items.forEach(it=>{it.x=Math.round((it.x+dx)*1000)/1000;it.y=Math.round((it.y+dy)*1000)/1000;});
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;g.items.forEach(it=>{const b=bbox(it);x0=Math.min(x0,b.x);y0=Math.min(y0,b.y);x1=Math.max(x1,b.x+b.w);y1=Math.max(y1,b.y+b.h);});
+      g.box={x:x0,y:y0,w:x1-x0,h:y1-y0};});
+    const hidden=new Set(order.filter(nm=>groups[nm].hidden));
+    specs.push({id,title,fields,items:flat.filter(it=>!(it.g&&hidden.has(it.g))),bg:bg||DKC.bg,noFooter,
+      groups:order.map(nm=>({name:nm,label:groups[nm].label,hidden:!!groups[nm].hidden,box:groups[nm].box}))});
+  };
 
   /* 0 · couverture : titre et chiffres clés à gauche, panneau crème avec les visuels Publicis à droite */
   {
     const kc=[[fmt(tot.impressions),'Impressions'],[fmt(tot.reached),'Personnes touchées'],[pctFmt(rate(tot)),'Engagement moyen'],[String(n),n>1?'Publications':'Publication']];
     const kw=(7.3-3*0.12)/4;
     add('cover','Couverture',[F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte')],[
-      {k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg},
-      {k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'},
-      {k:'img',src:'Publicis-tags/image 3.png',x:9.1,y:5.15,w:3.5,h:1.25,fit:'contain'},
-      {k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'},
-      {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'BILAN LINKEDIN',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
-      {k:'rect',x:0.9,y:2.9,w:0.1,h:1.6,fill:DKC.orange},
-      {k:'text',x:1.25,y:2.85,w:7.0,h:1.7,text:T('cover-title'),s:42,b:true,f:'h',c:DKC.bg,va:'middle'},
-      txt({x:1.25,y:4.7,w:7.0,h:0.4,text:T('cover-sub'),s:17,c:DKC.pink,va:'middle'}),
-      txt({x:1.25,y:5.1,w:7.0,h:0.35,text:T('cover-meta'),s:11.5,c:'E9DCE2',va:'middle'}),
-      kc.map(([v,l],i)=>{const x=0.9+i*(kw+0.12);return [card(x,5.8,kw,1.05,{fill:'741B47',line:'8E3560'}),
+      G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
+      G('lion','Tête de lion',{k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'}),
+      G('sticker','Sticker « Liberté »',{k:'img',src:'Publicis-tags/image 3.png',x:9.1,y:5.15,w:3.5,h:1.25,fit:'contain'}),
+      G('marque','Nom de l’agence',{k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'}),
+      G('titre','Titre',
+        {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'BILAN LINKEDIN',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+        {k:'rect',x:0.9,y:2.9,w:0.1,h:1.6,fill:DKC.orange},
+        {k:'text',x:1.25,y:2.85,w:7.0,h:1.7,text:T('cover-title'),s:42,b:true,f:'h',c:DKC.bg,va:'middle'}),
+      G('sous-titre','Sous-titre et période',
+        txt({x:1.25,y:4.7,w:7.0,h:0.4,text:T('cover-sub'),s:17,c:DKC.pink,va:'middle'}),
+        txt({x:1.25,y:5.1,w:7.0,h:0.35,text:T('cover-meta'),s:11.5,c:'E9DCE2',va:'middle'})),
+      kc.map(([v,l],i)=>{const x=0.9+i*(kw+0.12);return G('kpi-'+(i+1),'Chiffre clé : '+l,card(x,5.8,kw,1.05,{fill:'741B47',line:'8E3560'}),
         {k:'text',x:x+0.15,y:5.88,w:kw-0.3,h:0.28,text:l,s:9.5,c:DKC.pink,va:'middle'},
-        {k:'text',x:x+0.15,y:6.15,w:kw-0.3,h:0.6,text:v,s:24,b:true,f:'h',c:DKC.bg,va:'middle'}];})],DKC.brand,true);
+        {k:'text',x:x+0.15,y:6.15,w:kw-0.3,h:0.6,text:v,s:24,b:true,f:'h',c:DKC.bg,va:'middle'});})],DKC.brand,true);
   }
 
   /* 1 · objectif */
@@ -168,12 +192,12 @@ function deckSpecs(s){
     const w=(FW-0.28)/3;
     add('obj','Objectif',[F('obj-title','Titre (objectif de la présentation)',3),F('obj-1','Point 1 : « Titre : texte »'),F('obj-2','Point 2'),F('obj-3','Point 3')],[
       frame('Bilan de stage · Publicis Groupe Belgium',T('obj-title'),true,10.2),
-      {k:'img',src:'Publicis-tags/image 4.png',x:11.2,y:0.8,w:1.5,h:1.85,fit:'contain'},
-      parts.map(([hd,body],i)=>{const x=X0+i*(w+0.14);return [card(x,3.0,w,2.9),
+      G('sticker','Sticker Liberté-Curiosité-Créativité',{k:'img',src:'Publicis-tags/image 4.png',x:11.2,y:0.8,w:1.5,h:1.85,fit:'contain'}),
+      parts.map(([hd,body],i)=>{const x=X0+i*(w+0.14);return G('carte-'+(i+1),'Point '+(i+1)+(hd?' : '+hd:''),card(x,3.0,w,2.9),
         {k:'text',x:x+0.25,y:3.15,w:1,h:0.6,text:'0'+(i+1),s:30,b:true,f:'h',c:DKC.orange,va:'middle'},
         {k:'text',x:x+0.25,y:3.85,w:w-0.5,h:0.5,text:hd,s:20,b:true,f:'h',c:DKC.brand,va:'middle'},
-        ...txt({x:x+0.25,y:4.45,w:w-0.5,h:1.35,text:body,s:15,c:DKC.ink2,va:'top'})];}),
-      {k:'text',x:X0,y:6.2,w:FW,h:0.3,text:`${n} post${n>1?'s':''} · ${period}`,s:11,c:DKC.ink3}]);
+        txt({x:x+0.25,y:4.45,w:w-0.5,h:1.35,text:body,s:15,c:DKC.ink2,va:'top'}));}),
+      G('periode','Ligne période',{k:'text',x:X0,y:6.2,w:FW,h:0.3,text:`${n} post${n>1?'s':''} · ${period}`,s:11,c:DKC.ink3})]);
   }
 
   /* 2 · visibilité : les 5 chiffres clés et le graphique d'évolution du site */
@@ -183,12 +207,12 @@ function deckSpecs(s){
     const kw=(FW-(kp.length-1)*0.14)/kp.length,cw=7.6;
     add('vis','Visibilité',[F('vis-title','Titre'),F('vis-intro','Phrase d’introduction (**gras** avec deux étoiles)',3),F('vis-bullets','Ce que j’en retiens (une ligne = une puce)',6)],[
       frame('Visibilité',T('vis-title')),
-      txt({x:X0,y:1.88,w:FW,h:0.72,text:T('vis-intro'),s:13,c:DKC.brand,va:'middle'}),
-      kp.map(([v,l,lead],i)=>kpi(X0+i*(kw+0.14),2.68,kw,1.15,l,v,lead)),
-      card(X0,4.0,cw,2.85),
-      {k:'chart',type:'evo',x:X0+0.15,y:4.1,w:cw-0.3,h:2.65,labels:months.map(m=>m.label),impressions:months.map(m=>m.impressions),rates:months.map(m=>rate(m)),interactions:months.map(m=>m.engagements)},
-      card(X0+cw+0.14,4.0,FW-cw-0.14,2.85),h2(X0+cw+0.34,4.1,3.2,'Ce que j’en retiens'),
-      txt({x:X0+cw+0.34,y:4.5,w:FW-cw-0.54,h:2.25,text:T('vis-bullets'),s:11.5,bullets:true,c:DKC.ink2,va:'top'})]);
+      G('intro','Phrase d’introduction',txt({x:X0,y:1.88,w:FW,h:0.72,text:T('vis-intro'),s:13,c:DKC.brand,va:'middle'})),
+      kp.map(([v,l,lead],i)=>G('kpi-'+(i+1),'Chiffre clé : '+l,kpi(X0+i*(kw+0.14),2.68,kw,1.15,l,v,lead))),
+      G('graphique','Graphique d’évolution mensuelle',card(X0,4.0,cw,2.85),
+        {k:'chart',type:'evo',x:X0+0.15,y:4.1,w:cw-0.3,h:2.65,labels:months.map(m=>m.label),impressions:months.map(m=>m.impressions),rates:months.map(m=>rate(m)),interactions:months.map(m=>m.engagements)}),
+      G('retenir','Ce que j’en retiens',card(X0+cw+0.14,4.0,FW-cw-0.14,2.85),h2(X0+cw+0.34,4.1,3.2,'Ce que j’en retiens'),
+        txt({x:X0+cw+0.34,y:4.5,w:FW-cw-0.54,h:2.25,text:T('vis-bullets'),s:11.5,bullets:true,c:DKC.ink2,va:'top'}))]);
   }
 
   /* 3 · mois par mois (impressions, interactions, engagement) */
@@ -199,10 +223,10 @@ function deckSpecs(s){
     const ew=(FW-2*0.14)/3,ey=Math.max(1.95+ch+0.2,5.4);
     add('mois','Mois par mois',[F('mois-title','Titre'),F('mois-text','Lecture (**gras** avec deux étoiles)',4)],[
       frame('Évolution',T('mois-title')),
-      card(X0,1.95,tw,ch),{k:'table',x:X0+0.15,y:2.1,w:tw-0.3,colW:[2.5,1.6,1.6,1.6].map(v=>v*(tw-0.3)/7.3),rowH:rh,rows,totalRow:1,fs:12},
-      card(X0+tw+0.14,1.95,FW-tw-0.14,ch),h2(X0+tw+0.34,2.07,3.5,'Lecture'),
-      txt({x:X0+tw+0.34,y:2.5,w:FW-tw-0.54,h:ch-0.7,text:T('mois-text'),s:12.5,c:DKC.ink2,va:'top'}),
-      extra.map(([v,l],i)=>kpi(X0+i*(ew+0.14),ey,ew,1.2,l,v,false))]);
+      G('tableau','Tableau mensuel',card(X0,1.95,tw,ch),{k:'table',x:X0+0.15,y:2.1,w:tw-0.3,colW:[2.5,1.6,1.6,1.6].map(v=>v*(tw-0.3)/7.3),rowH:rh,rows,totalRow:1,fs:12}),
+      G('lecture','Lecture',card(X0+tw+0.14,1.95,FW-tw-0.14,ch),h2(X0+tw+0.34,2.07,3.5,'Lecture'),
+        txt({x:X0+tw+0.34,y:2.5,w:FW-tw-0.54,h:ch-0.7,text:T('mois-text'),s:12.5,c:DKC.ink2,va:'top'})),
+      extra.map(([v,l],i)=>G('moyenne-'+(i+1),'Indicateur : '+l,kpi(X0+i*(ew+0.14),ey,ew,1.2,l,v,false)))]);
   }
 
   /* 4 · tous les posts (vision hebdomadaire) */
@@ -213,9 +237,9 @@ function deckSpecs(s){
     const ty=2.1,tb=ty+rh*rows.length;
     add('posts','Tous les posts',[F('posts-title','Titre'),F('posts-text','Commentaire sous le tableau',3)],[
       frame('Hebdomadaire',T('posts-title')),
-      card(X0,1.95,FW,4.9),
-      {k:'table',x:X0+0.15,y:ty,w:FW-0.3,colW:[4.9,1.4,1.3,1.5,1.4,1.4].map(v=>v*(FW-0.3)/11.9),rowH:rh,rows,totalRow:1,fs:rh<0.33?10:11.5},
-      txt({x:X0+0.2,y:Math.min(6.2,tb+0.12),w:FW-0.4,h:0.55,text:T('posts-text'),s:12,c:DKC.ink2,va:'top'})]);
+      G('tableau','Tableau des posts',card(X0,1.95,FW,4.9),
+        {k:'table',x:X0+0.15,y:ty,w:FW-0.3,colW:[4.9,1.4,1.3,1.5,1.4,1.4].map(v=>v*(FW-0.3)/11.9),rowH:rh,rows,totalRow:1,fs:rh<0.33?10:11.5}),
+      G('commentaire','Commentaire',txt({x:X0+0.2,y:Math.min(6.2,tb+0.12),w:FW-0.4,h:0.55,text:T('posts-text'),s:12,c:DKC.ink2,va:'top'}))]);
   }
 
   /* 5 · 5 meilleurs posts */
@@ -225,12 +249,12 @@ function deckSpecs(s){
       ['Total',' ',fmt(t5.reduce((a,x)=>a+x.impressions,0)),fmt(t5.reduce((a,x)=>a+x.engagements,0)),pctFmt(t5.length?t5.reduce((a,x)=>a+rate(x),0)/t5.length:0)]];
     add('top','5 meilleurs posts',[F('top-title','Titre'),F('top-text','Commentaire',4)],[
       frame('Classement',T('top-title')),
-      card(X0,1.95,6.0,2.65),h2(X0+0.2,2.05,5,'Impressions par post'),
-      {k:'chart',type:'hbar',x:X0+0.15,y:2.4,w:5.7,h:2.1,labels:t5.map(x=>dkTrunc(dkTitle(x),32)),values:t5.map(x=>x.impressions),color:DKC.orange},
-      card(X0+6.14,1.95,FW-6.14,2.65),h2(X0+6.34,2.05,5,'Ce qui ressort'),
-      txt({x:X0+6.34,y:2.5,w:FW-6.54,h:2.0,text:T('top-text'),s:12.5,c:DKC.ink2,va:'top'}),
-      card(X0,4.75,FW,2.1),
-      {k:'table',x:X0+0.15,y:4.85,w:FW-0.3,colW:[4.6,1.5,1.9,1.9,1.9].map(v=>v*(FW-0.3)/11.8),rowH:0.285,rows,totalRow:rows.length-1,fs:10.5}]);
+      G('graphique','Graphique des impressions par post',card(X0,1.95,6.0,2.65),h2(X0+0.2,2.05,5,'Impressions par post'),
+        {k:'chart',type:'hbar',x:X0+0.15,y:2.4,w:5.7,h:2.1,labels:t5.map(x=>dkTrunc(dkTitle(x),32)),values:t5.map(x=>x.impressions),color:DKC.orange}),
+      G('ressort','Ce qui ressort',card(X0+6.14,1.95,FW-6.14,2.65),h2(X0+6.34,2.05,5,'Ce qui ressort'),
+        txt({x:X0+6.34,y:2.5,w:FW-6.54,h:2.0,text:T('top-text'),s:12.5,c:DKC.ink2,va:'top'})),
+      G('tableau','Tableau des 5 meilleurs posts',card(X0,4.75,FW,2.1),
+        {k:'table',x:X0+0.15,y:4.85,w:FW-0.3,colW:[4.6,1.5,1.9,1.9,1.9].map(v=>v*(FW-0.3)/11.8),rowH:0.285,rows,totalRow:rows.length-1,fs:10.5})]);
   }
 
   /* 6 · audience */
@@ -240,11 +264,11 @@ function deckSpecs(s){
     const cards=panels.map(([title,k,tr],i)=>{
       const top=aud[k].slice(0,5).map(([nm,v])=>[tr(nm),v]);const tt=top.reduce((a,x)=>a+x[1],0)||1;const vals=top.map(x=>Math.round(x[1]/tt*1000)/10);
       const row=i<3?0:1,cols=row?2:3,col=row?i-3:i,w=(FW-(cols-1)*0.14)/cols,x=X0+col*(w+0.14),y=row?4.82:2.62,h=row?2.03:2.08;
-      return [card(x,y,w,h),h2(x+0.2,y+0.08,w-0.4,title),
-        {k:'chart',type:'donut',x:x+0.1,y:y+0.44,w:w-0.2,h:h-0.52,names:top.map(t=>dkTrunc(t[0],i<3?22:34)),values:vals,colors:DK_PAL.slice(0,top.length)}];});
+      return G('donut-'+(i+1),'Audience : '+title,card(x,y,w,h),h2(x+0.2,y+0.08,w-0.4,title),
+        {k:'chart',type:'donut',x:x+0.1,y:y+0.44,w:w-0.2,h:h-0.52,names:top.map(t=>dkTrunc(t[0],i<3?22:34)),values:vals,colors:DK_PAL.slice(0,top.length)});});
     add('aud','Audience',[F('aud-title','Titre'),F('aud-text','Commentaire',4)],[
       frame('Audience',T('aud-title')),
-      txt({x:X0,y:1.86,w:FW,h:0.66,text:T('aud-text'),s:12,c:DKC.brand,va:'middle'}),
+      G('intro','Commentaire',txt({x:X0,y:1.86,w:FW,h:0.66,text:T('aud-text'),s:12,c:DKC.brand,va:'middle'})),
       cards]);
   }
 
@@ -253,32 +277,33 @@ function deckSpecs(s){
     const k=deckImgs.length,w=Math.min(4.0,(FW-(k-1)*0.14)/k);
     add('ret','Retours directs',[F('retours-title','Titre'),F('retours-text','Texte d’introduction',3)],[
       frame('Retours',T('retours-title')),
-      txt({x:X0,y:1.88,w:FW,h:0.7,text:T('retours-text'),s:13,c:DKC.brand,va:'middle'}),
-      deckImgs.map((src,i)=>{const x=X0+i*(w+0.14);return [card(x,2.7,w,4.15),{k:'img',src,x:x+0.12,y:2.82,w:w-0.24,h:3.91,fit:'contain'}];})]);
+      G('intro','Texte d’introduction',txt({x:X0,y:1.88,w:FW,h:0.7,text:T('retours-text'),s:13,c:DKC.brand,va:'middle'})),
+      deckImgs.map((src,i)=>{const x=X0+i*(w+0.14);return G('capture-'+(i+1),'Capture '+(i+1),card(x,2.7,w,4.15),{k:'img',src,x:x+0.12,y:2.82,w:w-0.24,h:3.91,fit:'contain'});})]);
   }
 
   /* 8 · conclusion */
   add('concl','Conclusion',[F('concl-title','Titre'),F('concl-bullets','Points (une ligne = une puce)',5),F('concl-quote','Phrase de fin',3)],[
     frame('Pour finir',T('concl-title')),
-    card(X0,1.95,7.7,3.55),
-    txt({x:X0+0.3,y:2.2,w:7.1,h:3.1,text:T('concl-bullets'),s:14,bullets:true,c:DKC.brand,va:'top'}),
-    kpi(X0+7.84,1.95,FW-7.84,1.1,'Impressions',fmt(tot.impressions),true),
-    kpi(X0+7.84,3.15,FW-7.84,1.1,'Interactions',fmt(tot.engagements),false),
-    kpi(X0+7.84,4.35,FW-7.84,1.15,'Abonnés gagnés',fmt(tot.followers),false),
-    T('concl-quote')?[card(X0,5.7,FW,1.15),{k:'rect',x:X0,y:5.7,w:0.08,h:1.15,fill:DKC.orange},...txt({x:X0+0.35,y:5.75,w:FW-1.9,h:1.05,text:T('concl-quote'),s:14,i:true,c:DKC.brand,f:'h',va:'middle'}),{k:'img',src:'Publicis-tags/image 15.png',x:X0+FW-1.3,y:5.78,w:1.0,h:1.07,fit:'contain'}]:[]]);
+    G('points','Points de conclusion',card(X0,1.95,7.7,3.55),txt({x:X0+0.3,y:2.2,w:7.1,h:3.1,text:T('concl-bullets'),s:14,bullets:true,c:DKC.brand,va:'top'})),
+    G('kpi-1','Chiffre clé : Impressions',kpi(X0+7.84,1.95,FW-7.84,1.1,'Impressions',fmt(tot.impressions),true)),
+    G('kpi-2','Chiffre clé : Interactions',kpi(X0+7.84,3.15,FW-7.84,1.1,'Interactions',fmt(tot.engagements),false)),
+    G('kpi-3','Chiffre clé : Abonnés gagnés',kpi(X0+7.84,4.35,FW-7.84,1.15,'Abonnés gagnés',fmt(tot.followers),false)),
+    T('concl-quote')?G('citation','Phrase de fin',card(X0,5.7,FW,1.15),{k:'rect',x:X0,y:5.7,w:0.08,h:1.15,fill:DKC.orange},
+      txt({x:X0+0.35,y:5.75,w:FW-1.9,h:1.05,text:T('concl-quote'),s:14,i:true,c:DKC.brand,f:'h',va:'middle'}),
+      {k:'img',src:'Publicis-tags/image 15.png',x:X0+FW-1.3,y:5.78,w:1.0,h:1.07,fit:'contain'}):[]]);
 
   /* 9 · remerciements : même composition que la couverture */
   add('thanks','Remerciements',[F('thanks-title','Titre',1),F('thanks-text','Message',3),F('thanks-contact','Contact')],[
-    {k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg},
-    {k:'img',src:'Publicis-tags/image 15.png',x:9.35,y:0.9,w:3.0,h:3.2,fit:'contain'},
-    {k:'img',src:'Publicis-tags/image 8.png',x:9.35,y:4.35,w:3.0,h:2.25,fit:'contain'},
-    {k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'},
-    {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'POUR FINIR',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
-    {k:'rect',x:0.9,y:2.9,w:0.1,h:1.3,fill:DKC.orange},
-    {k:'text',x:1.25,y:2.85,w:7.0,h:1.4,text:T('thanks-title'),s:58,b:true,f:'h',c:DKC.bg,va:'middle'},
-    txt({x:1.25,y:4.55,w:6.9,h:1.15,text:T('thanks-text'),s:15,c:DKC.pink,va:'top'}),
-    {k:'rect',x:1.25,y:5.95,w:1.2,h:0.03,fill:DKC.orange},
-    txt({x:1.25,y:6.1,w:6.9,h:0.4,text:T('thanks-contact'),s:12,c:'E9DCE2',va:'middle'})],DKC.brand,true);
+    G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
+    G('ecusson','Écusson Publicis',{k:'img',src:'Publicis-tags/image 15.png',x:9.35,y:0.9,w:3.0,h:3.2,fit:'contain'}),
+    G('tagline','« The Power Of One »',{k:'img',src:'Publicis-tags/image 8.png',x:9.35,y:4.35,w:3.0,h:2.25,fit:'contain'}),
+    G('marque','Nom de l’agence',{k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'}),
+    G('titre','Titre',
+      {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'POUR FINIR',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+      {k:'rect',x:0.9,y:2.9,w:0.1,h:1.3,fill:DKC.orange},
+      {k:'text',x:1.25,y:2.85,w:7.0,h:1.4,text:T('thanks-title'),s:58,b:true,f:'h',c:DKC.bg,va:'middle'}),
+    G('message','Message',txt({x:1.25,y:4.55,w:6.9,h:1.15,text:T('thanks-text'),s:15,c:DKC.pink,va:'top'})),
+    G('contact','Contact',{k:'rect',x:1.25,y:5.95,w:1.2,h:0.03,fill:DKC.orange},txt({x:1.25,y:6.1,w:6.9,h:0.4,text:T('thanks-contact'),s:12,c:'E9DCE2',va:'middle'}))],DKC.brand,true);
 
   // pied de page commun : source + numéro
   specs.forEach((sp,i)=>{if(sp.noFooter)return;sp.items.push(
@@ -303,7 +328,7 @@ function dkChartSvg(c){
     const mxI=niceMax(Math.max(...c.impressions,1)),mxX=niceMax(Math.max(...c.interactions,1)),LIME='A9D463';
     // en-tête : pastille « Mensuel » + puces de légende
     g+=`<rect x="1" y="4" width="84" height="28" rx="14" fill="#${DKC.surf2}" stroke="#${DKC.line}"/>`+dkSvgT(43,23,'Mensuel',{a:'middle',s:12.5,c:DKC.ink3});
-    const chips=[['Impressions',DKC.orange,true],['Engagement',DKC.pink,true],['Vues du profil','3C7A55',false],['Interactions',DKC.lime,true]];
+    const chips=[['Impressions',DKC.orange,true],['Engagement',DKC.pink,true],['Interactions',DKC.lime,true]];
     const cwid=chips.map(ch=>34+ch[0].length*7.6);const tw=cwid.reduce((a,b)=>a+b,0)+12;let cx0=W-tw;
     g+=`<rect x="${cx0}" y="2" width="${tw}" height="32" rx="6" fill="#${DKC.surf2}"/>`;cx0+=6;
     chips.forEach(([t,col,on],i)=>{if(on)g+=`<rect x="${cx0}" y="5" width="${cwid[i]-2}" height="26" rx="5" fill="#FFFFFF"/>`;
@@ -442,10 +467,10 @@ function renderDeck(liveS,p){
   deckSpecsCur=deckSpecsPreview(s);
   const D=deckDefaults(s);
   const cards=deckSpecsCur.map((sp,i)=>`<section class="card deck-slide" data-slide="${sp.id}" data-keys="${esc(sp.fields.map(f=>f.key).join(','))}">
-    <div class="deck-prev" data-prev="${sp.id}" data-play="${i}" title="Cliquer pour présenter à partir de cette diapo">${dkSlideHtml(sp)}</div>
+    <div class="deck-prev" data-prev="${sp.id}" data-play="${i}" title="Cliquer pour présenter à partir de cette diapo">${dkPrevHtml(sp)}</div>
     <div class="deck-fields"><h3>${i+1}. ${esc(sp.title)}</h3>${sp.fields.map(f=>{const v=deckDraft[f.key]!==undefined?deckDraft[f.key]:(deckNotes[f.key]!==undefined?deckNotes[f.key]:(D[f.key]||''));
       return isAdmin?`<label class="deck-f">${esc(f.label)}<textarea data-deck="${esc(f.key)}" rows="${f.rows}">${esc(v)}</textarea><button type="button" class="deck-reset" data-reset="${esc(f.key)}" ${v===(D[f.key]||'')?'hidden':''}>↺ Remettre le texte proposé</button></label>`
-        :'';}).join('')}${isAdmin?`<div class="deck-actions" hidden><span class="deck-pending-badge">Modifications non validées</span><button type="button" class="pbtn solid" data-validate="${sp.id}">Valider</button><button type="button" class="pbtn" data-cancel="${sp.id}">Annuler</button></div>`:'<p class="muted">Connecte-toi pour modifier les textes.</p>'}</div></section>`).join('');
+        :'';}).join('')}${isAdmin?`<div class="deck-actions" hidden><span class="deck-pending-badge">Modifications non validées</span><button type="button" class="pbtn solid" data-validate="${sp.id}">Valider</button><button type="button" class="pbtn" data-cancel="${sp.id}">Annuler</button></div><div class="deck-layout" data-layout="${sp.id}">${dkLayoutHtml(sp)}</div>`:'<p class="muted">Connecte-toi pour modifier les textes.</p>'}</div></section>`).join('');
   const retours=isAdmin?`<section class="card deck-slide"><div class="deck-fields" style="grid-column:1/-1"><h3>Retours directs (optionnel)</h3><span class="muted">Ajoute des captures de messages ou de commentaires reçus : une diapo « Retours directs » apparaît dans la présentation (4 images maximum).</span>
     <div class="deck-imgs">${deckImgs.map((src,i)=>`<div class="deck-img"><img src="${src}" alt=""><button type="button" class="pbtn" data-img-del="${i}">Retirer</button></div>`).join('')}</div>
     ${deckImgs.length<4?`<label class="pbtn" for="deck-img-file">+ Ajouter une capture</label><input type="file" id="deck-img-file" accept="image/*" multiple hidden>`:''}</div></section>`:'';
@@ -455,6 +480,7 @@ function renderDeck(liveS,p){
     ${isAdmin?`<section class="card deck-mode"><label class="deck-switch"><input type="checkbox" id="deck-validate" ${deckValidate?'checked':''}><span>Valider les modifications avant de les appliquer</span></label><span class="deck-pending" id="deck-pending" hidden></span><span class="deck-btns"><button type="button" class="pbtn solid" id="deck-val-all" hidden>Tout valider</button><button type="button" class="pbtn" id="deck-cancel-all" hidden>Tout annuler</button></span></section>`:''}
     <div id="deck-msg" class="muted" role="status" hidden></div>${cards}${retours}</div>`;
   dkFit();
+  dkBindLayout();
   let tm;
   const dflt=k=>String(D[k]||''),saved=k=>deckNotes[k]!==undefined?deckNotes[k]:dflt(k);
   $('#main').querySelectorAll('[data-deck]').forEach(ta=>{
@@ -481,7 +507,7 @@ function renderDeck(liveS,p){
   const fi=$('#deck-img-file');if(fi)fi.addEventListener('change',async e=>{for(const f of [...e.target.files]){if(deckImgs.length>=4)break;const d=await dkShrink(f);if(d)deckImgs.push(d);}saveDeckImgs();render();});
   const up=$('#deck-upd');if(up)up.addEventListener('click',()=>{deckTakeSnap();render();const m=$('#deck-msg');m.hidden=false;m.textContent=`Statistiques mises à jour d’après le bilan (${deckSnap.posts.length} post${deckSnap.posts.length>1?'s':''}).`;});
   $('#deck-play-btn').addEventListener('click',()=>deckPlay(0));
-  $('#main').querySelectorAll('[data-play]').forEach(b=>b.addEventListener('click',()=>deckPlay(+b.dataset.play)));
+  $('#main').querySelectorAll('[data-play]').forEach(b=>b.addEventListener('click',e=>{if(e.target.closest('.dk-edit'))return;deckPlay(+b.dataset.play);}));
   $('#deck-dl').addEventListener('click',deckDownload);$('#deck-pdf').addEventListener('click',deckDownloadPdf);
 }
 // badges « non validé » et boutons Tout valider / Tout annuler
@@ -491,12 +517,72 @@ function dkState(){
   if(t){t.hidden=!n;t.textContent=n?`${n} modification${n>1?'s':''} non validée${n>1?'s':''}`:'';}
   if(va)va.hidden=!n;if(ca)ca.hidden=!n;
 }
+// aperçu d'une diapo (+ calque d'édition si on modifie sa mise en page)
+function dkEditHtml(sp){
+  return `<div class="dk-edit">${sp.groups.filter(g=>!g.hidden).map(g=>`<div class="dk-box" tabindex="0" data-g="${esc(g.name)}" role="button" aria-label="${esc(g.label)} : flèches pour déplacer, Suppr pour retirer" title="${esc(g.label)}" style="left:${dkPx(g.box.x)}px;top:${dkPx(g.box.y)}px;width:${dkPx(g.box.w)}px;height:${dkPx(g.box.h)}px"><span class="dk-tag">${esc(g.label)}</span><button type="button" class="dk-x" data-rm="${esc(g.name)}" aria-label="Retirer : ${esc(g.label)}">✕</button></div>`).join('')}</div>`;
+}
+function dkPrevHtml(sp){return dkSlideHtml(sp)+(dkEditId===sp.id?dkEditHtml(sp):'');}
+function dkLayoutHtml(sp){
+  const editing=dkEditId===sp.id,hidden=sp.groups.filter(g=>g.hidden),custom=Object.keys(deckLayout[sp.id]||{}).length;
+  return `<div class="deck-layout-bar"><button type="button" class="pbtn${editing?' solid':''}" data-edit="${sp.id}">${editing?'Terminer la mise en page':'Modifier la mise en page'}</button>${custom?`<button type="button" class="pbtn" data-layout-reset="${sp.id}">Rétablir l’original</button>`:''}</div>`
+    +(editing?'<p class="muted deck-help">Glisse un bloc pour le déplacer (ou clique dessus puis utilise les flèches du clavier). ✕ ou Suppr pour le retirer.</p>':'')
+    +(hidden.length?`<p class="deck-hidden">Retirés : ${hidden.map(g=>`<button type="button" class="deck-restore" data-restore="${esc(g.name)}">${esc(g.label)} ↺</button>`).join(' ')}</p>`:'');
+}
+function dkCardRefresh(id,focusG){
+  const specs=deckSpecsPreview(deckPosts()),i=specs.findIndex(x=>x.id===id),sp=specs[i],card=document.querySelector(`[data-slide="${id}"]`);
+  if(!sp||!card)return;deckSpecsCur[i]=sp;
+  card.querySelector('.deck-prev').innerHTML=dkPrevHtml(sp);
+  const lay=card.querySelector('.deck-layout');if(lay)lay.innerHTML=dkLayoutHtml(sp);
+  dkFit();
+  if(focusG){const b=card.querySelector(`.dk-box[data-g="${focusG}"]`);if(b)b.focus();}
+}
+function dkMoveGroup(id,name,dx,dy){
+  const sp=deckSpecsPreview(deckPosts()).find(x=>x.id===id),g=sp&&sp.groups.find(x=>x.name===name);if(!g||!g.box)return false;
+  const r=v=>Math.round(v*1000)/1000;
+  dx=Math.max(-g.box.x,Math.min(DK_W-g.box.w-g.box.x,dx));dy=Math.max(-g.box.y,Math.min(DK_H-g.box.h-g.box.y,dy));
+  if(!dx&&!dy)return false;
+  const o=(deckLayout[id]=deckLayout[id]||{}),cur=o[name]||{};o[name]={...cur,dx:r((cur.dx||0)+dx),dy:r((cur.dy||0)+dy)};saveLayout();return true;
+}
+function dkSetHidden(id,name,hide){
+  const o=(deckLayout[id]=deckLayout[id]||{}),cur=o[name]||{};
+  if(hide)o[name]={...cur,hide:true};else{const n={...cur};delete n.hide;if(n.dx||n.dy)o[name]=n;else delete o[name];}
+  if(!Object.keys(o).length)delete deckLayout[id];saveLayout();
+}
+function dkBindLayout(){
+  const main=$('#main');if(main.dataset.dkBound)return;main.dataset.dkBound='1';
+  let drag=null;const STEP=0.05;
+  const idOf=el=>el.closest('[data-slide]').dataset.slide;
+  main.addEventListener('click',e=>{
+    const ed=e.target.closest('[data-edit]');
+    if(ed){const id=ed.dataset.edit,old=dkEditId;dkEditId=old===id?null:id;if(old&&old!==id)dkCardRefresh(old);dkCardRefresh(id);return;}
+    const rm=e.target.closest('[data-rm]');if(rm){const id=idOf(rm);dkSetHidden(id,rm.dataset.rm,true);dkCardRefresh(id);return;}
+    const rs=e.target.closest('[data-restore]');if(rs){const id=idOf(rs);dkSetHidden(id,rs.dataset.restore,false);dkCardRefresh(id);return;}
+    const rl=e.target.closest('[data-layout-reset]');if(rl){const id=rl.dataset.layoutReset;delete deckLayout[id];saveLayout();dkCardRefresh(id);return;}
+  });
+  main.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('.dk-box');if(!b||e.target.closest('.dk-x'))return;
+    const card=b.closest('[data-slide]'),k=card.querySelector('.deck-prev').clientWidth/1280;
+    drag={b,id:card.dataset.slide,name:b.dataset.g,k,sx:e.clientX,sy:e.clientY,dx:0,dy:0};
+    try{b.setPointerCapture(e.pointerId);}catch(_){}b.classList.add('dragging');e.preventDefault();b.focus();});
+  main.addEventListener('pointermove',e=>{if(!drag)return;drag.dx=(e.clientX-drag.sx)/drag.k;drag.dy=(e.clientY-drag.sy)/drag.k;drag.b.style.transform=`translate(${drag.dx}px,${drag.dy}px)`;});
+  const end=e=>{if(!drag)return;const d=drag;drag=null;
+    const snap=v=>Math.round(v/PX/STEP)*STEP;
+    if(e.type==='pointerup'&&dkMoveGroup(d.id,d.name,snap(d.dx),snap(d.dy)))dkCardRefresh(d.id,d.name);else dkCardRefresh(d.id,d.name);};
+  main.addEventListener('pointerup',end);main.addEventListener('pointercancel',end);
+  main.addEventListener('keydown',e=>{
+    const b=e.target.closest&&e.target.closest('.dk-box');if(!b||e.target.closest('.dk-x'))return;
+    const id=idOf(b),nm=b.dataset.g,st=e.shiftKey?0.25:STEP;
+    const mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
+    if(mv){e.preventDefault();if(dkMoveGroup(id,nm,mv[0],mv[1]))dkCardRefresh(id,nm);}
+    else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();dkSetHidden(id,nm,true);dkCardRefresh(id);}
+  });
+}
 // remet à jour l'aperçu de la diapo qui contient le champ modifié
 function dkRefresh(key){
   const s=deckPosts();const specs=deckSpecsPreview(s);
-  specs.forEach((sp,i)=>{if(sp.fields.some(f=>f.key===key)){const box=document.querySelector(`[data-prev="${sp.id}"]`);if(box){box.innerHTML=dkSlideHtml(sp);dkFit();}deckSpecsCur[i]=sp;}});
+  specs.forEach((sp,i)=>{if(sp.fields.some(f=>f.key===key)){const box=document.querySelector(`[data-prev="${sp.id}"]`);if(box){box.innerHTML=dkPrevHtml(sp);dkFit();}deckSpecsCur[i]=sp;}});
 }
-function dkFit(){document.querySelectorAll('.deck-prev').forEach(b=>{const k=b.clientWidth/1280;const sl=b.firstElementChild;if(sl)sl.style.transform=`scale(${k})`;});}
+function dkFit(){document.querySelectorAll('.deck-prev').forEach(b=>{const k=b.clientWidth/1280;b.querySelectorAll('.dk-slide,.dk-edit').forEach(el=>{el.style.transform=`scale(${k})`;});});}
 window.addEventListener('resize',()=>{if(typeof tab!=='undefined'&&tab==='deck')dkFit();});
 async function dkShrink(file){
   try{const url=await new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result);f.onerror=rej;f.readAsDataURL(file);});
