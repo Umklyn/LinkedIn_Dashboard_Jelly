@@ -202,17 +202,18 @@ function renderCal(){
   const days=tuesdays().filter(d=>d>='2026-09-22').filter(d=>d>=today||d===lastTue||hasContent(d)||all().some(x=>calDay(x)===d));const nextD=days.find(d=>d>=today);
   let html='<div class="cal">',month='';
   days.forEach(d=>{
-    const m=dateFr(d,{month:'long',year:'numeric'});
-    if(m!==month){html+=`<div class="cal-m">${m}</div>`;month=m;}
-    const it=cal[d]||{};const wk=isoWeek(d);
     const pub=all().find(x=>calDay(x)===d);
+    const sd=pub?pub.date:d; // date affichée : la vraie date de publication si le post est sorti, sinon le mardi planifié
+    const m=dateFr(sd,{month:'long',year:'numeric'});
+    if(m!==month){html+=`<div class="cal-m">${m}</div>`;month=m;}
+    const it=cal[d]||{};const wk=isoWeek(sd);
     const st=pub?'pub':(it.status||'idee');
     const topic=it.topic||'';
-    const dayNum=new Date(d+'T12:00:00').getDate();
-    const wd=dateFr(d,{weekday:'short'}).replace(/\.$/,'');
-    const mo=dateFr(d,{month:'short'}).replace(/\.$/,'');
+    const dayNum=new Date(sd+'T12:00:00').getDate();
+    const wd=dateFr(sd,{weekday:'short'}).replace(/\.$/,'');
+    const mo=dateFr(sd,{month:'short'}).replace(/\.$/,'');
     html+=`<div class="cal-r ${d===nextD?'next':''} ${d<today&&!pub?'past':''}" data-d="${d}">
-      <div class="cal-d" data-tip="Semaine ${wk}${d===nextD?' · <b>Prochain post</b>':''}" aria-label="${dateFr(d,{weekday:'long',day:'numeric',month:'long'})}, semaine ${wk}${d===nextD?', prochain post':''}">
+      <div class="cal-d" data-tip="Semaine ${wk}${d===nextD?' · <b>Prochain post</b>':''}" aria-label="${dateFr(sd,{weekday:'long',day:'numeric',month:'long'})}, semaine ${wk}${d===nextD?', prochain post':''}">
         <span class="cal-num">${dayNum}</span><span class="cal-wm">${wd}<br>${mo}</span>
       </div>
       <div class="topic-row">
