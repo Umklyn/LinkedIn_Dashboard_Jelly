@@ -7,6 +7,11 @@ let deckNotes={},deckImgs=[];
 try{deckNotes=JSON.parse(localStorage.getItem('li-deck')||'{}')||{};}catch(e){}
 try{deckImgs=JSON.parse(localStorage.getItem('li-deck-imgs')||'[]')||[];}catch(e){}
 function saveDeck(){try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(e){}if(db){db.doc('cal/plan').set({deck:deckNotes},{merge:true}).catch(()=>{});}}
+// Mode validation : les modifications de texte restent des brouillons tant qu'elles ne sont pas validées
+let deckDraft={},dkPreview=false,deckValidate=true;
+try{const v=localStorage.getItem('li-deck-validate');if(v!==null)deckValidate=v==='1';}catch(e){}
+const dkPending=()=>Object.keys(deckDraft).length;
+addEventListener('beforeunload',e=>{if(dkPending()){e.preventDefault();e.returnValue='';}});
 // Les chiffres de la présentation sont une photo du bilan, mise à jour seulement via le bouton « Mettre à jour les stats ».
 let deckSnap=null;
 try{deckSnap=JSON.parse(localStorage.getItem('li-deck-snap')||'null');}catch(e){}
@@ -111,7 +116,7 @@ function deckDefaults(s){
 /* ---------- description des diapos : même charte que le site (barre bordeaux, titres Cambria + filet orange, cartes, chiffres clés) ---------- */
 // items : {k:'rect'|'text'|'img'|'chart'|'table', x,y,w,h (pouces)…}
 function deckSpecs(s){
-  const D=deckDefaults(s),T=key=>{const v=deckNotes[key];return String(v!==undefined?v:(D[key]||'')).trim();};
+  const D=deckDefaults(s),T=key=>{const v=(dkPreview&&deckDraft[key]!==undefined)?deckDraft[key]:deckNotes[key];return String(v!==undefined?v:(D[key]||'')).trim();};
   const tot=deckTotals(s),months=monthlyGroups(s),n=s.length,avgRate=n?s.reduce((a,x)=>a+rate(x),0)/n:0;
   const best=[...s].sort((a,b)=>b.impressions-a.impressions);
   const period=n?`${dateFr(s[0].date,{day:'numeric',month:'short'})} – ${dateFr(s[n-1].date,{day:'numeric',month:'short',year:'numeric'})}`:'';
@@ -126,7 +131,7 @@ function deckSpecs(s){
     {k:'text',x:x+0.18,y:y+0.38,w:w-0.36,h:h-0.5,text:val,s:28,b:true,f:'h',c:lead?DKC.bg:DKC.brand,va:'middle'}];
   // cadre commun : barre bordeaux + logo, surtitre orange, titre avec filet orange
   const frame=(eyebrow,title,big,tw)=>{
-    const h=big?1.2:0.66,sz=big?30:(title.length>46?24:28);
+    const L=title.length,h=big?1.2:0.66,sz=big?(L>125?21:L>100?23:L>78?26:30):(L>70?20:L>46?24:28);
     return [
       {k:'rect',x:0,y:0,w:DK_W,h:0.62,fill:DKC.brand},
       {k:'img',src:'publicis-seal.png',x:X0,y:0.1,w:0.36,h:0.42,fit:'contain'},
@@ -429,30 +434,49 @@ async function deckPdf(s,opts={}){
 
 /* ---------- onglet ---------- */
 let deckSpecsCur=[];
+function deckSpecsPreview(s){dkPreview=true;try{return deckSpecs(s);}finally{dkPreview=false;}}
 function renderDeck(liveS,p){
   if(!deckSnap&&isAdmin&&liveS.length)deckTakeSnap();
   const s=deckPosts();
   $('#head').innerHTML=`<div style="display:grid;gap:4px"><span class="eyebrow">Présentation · Bilan LinkedIn.</span><h1>Présentation</h1></div>`;
-  deckSpecsCur=deckSpecs(s);
+  deckSpecsCur=deckSpecsPreview(s);
   const D=deckDefaults(s);
-  const cards=deckSpecsCur.map((sp,i)=>`<section class="card deck-slide" data-slide="${sp.id}">
+  const cards=deckSpecsCur.map((sp,i)=>`<section class="card deck-slide" data-slide="${sp.id}" data-keys="${esc(sp.fields.map(f=>f.key).join(','))}">
     <div class="deck-prev" data-prev="${sp.id}" data-play="${i}" title="Cliquer pour présenter à partir de cette diapo">${dkSlideHtml(sp)}</div>
-    <div class="deck-fields"><h3>${i+1}. ${esc(sp.title)}</h3>${sp.fields.map(f=>{const v=deckNotes[f.key]!==undefined?deckNotes[f.key]:(D[f.key]||'');
-      return isAdmin?`<label class="deck-f">${esc(f.label)}<textarea data-deck="${esc(f.key)}" rows="${f.rows}">${esc(v)}</textarea><button type="button" class="deck-reset" data-reset="${esc(f.key)}" ${deckNotes[f.key]===undefined?'hidden':''}>↺ Remettre le texte proposé</button></label>`
-        :'';}).join('')}${isAdmin?'':'<p class="muted">Connecte-toi pour modifier les textes.</p>'}</div></section>`).join('');
+    <div class="deck-fields"><h3>${i+1}. ${esc(sp.title)}</h3>${sp.fields.map(f=>{const v=deckDraft[f.key]!==undefined?deckDraft[f.key]:(deckNotes[f.key]!==undefined?deckNotes[f.key]:(D[f.key]||''));
+      return isAdmin?`<label class="deck-f">${esc(f.label)}<textarea data-deck="${esc(f.key)}" rows="${f.rows}">${esc(v)}</textarea><button type="button" class="deck-reset" data-reset="${esc(f.key)}" ${v===(D[f.key]||'')?'hidden':''}>↺ Remettre le texte proposé</button></label>`
+        :'';}).join('')}${isAdmin?`<div class="deck-actions" hidden><span class="deck-pending-badge">Modifications non validées</span><button type="button" class="pbtn solid" data-validate="${sp.id}">Valider</button><button type="button" class="pbtn" data-cancel="${sp.id}">Annuler</button></div>`:'<p class="muted">Connecte-toi pour modifier les textes.</p>'}</div></section>`).join('');
   const retours=isAdmin?`<section class="card deck-slide"><div class="deck-fields" style="grid-column:1/-1"><h3>Retours directs (optionnel)</h3><span class="muted">Ajoute des captures de messages ou de commentaires reçus : une diapo « Retours directs » apparaît dans la présentation (4 images maximum).</span>
     <div class="deck-imgs">${deckImgs.map((src,i)=>`<div class="deck-img"><img src="${src}" alt=""><button type="button" class="pbtn" data-img-del="${i}">Retirer</button></div>`).join('')}</div>
     ${deckImgs.length<4?`<label class="pbtn" for="deck-img-file">+ Ajouter une capture</label><input type="file" id="deck-img-file" accept="image/*" multiple hidden>`:''}</div></section>`:'';
   $('#main').innerHTML=`<div style="display:grid;gap:18px">
     <section class="card deck-head"><div><h2>Présentation</h2><span class="muted">${deckSpecsCur.length} diapos · ${deckSnap?`stats du ${new Date(deckSnap.at).toLocaleString('fr-BE',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}`:'stats en direct'}</span>${deckSnap&&deckStale()?`<br><b class="deck-stale">Le bilan a changé depuis${isAdmin?' : clique sur « Mettre à jour les stats »':''}.</b>`:''}</div>
     <div class="deck-btns">${isAdmin?`<button type="button" class="pbtn${deckSnap&&deckStale()?' solid':''}" id="deck-upd">Mettre à jour les stats</button>`:''}<button type="button" class="pbtn solid" id="deck-play-btn">Lancer la présentation</button><button type="button" class="pbtn solid" id="deck-pdf">Télécharger en PDF</button><button type="button" class="pbtn" id="deck-dl">Télécharger en PowerPoint (.pptx)</button></div></section>
+    ${isAdmin?`<section class="card deck-mode"><label class="deck-switch"><input type="checkbox" id="deck-validate" ${deckValidate?'checked':''}><span>Valider les modifications avant de les appliquer</span></label><span class="deck-pending" id="deck-pending" hidden></span><span class="deck-btns"><button type="button" class="pbtn solid" id="deck-val-all" hidden>Tout valider</button><button type="button" class="pbtn" id="deck-cancel-all" hidden>Tout annuler</button></span></section>`:''}
     <div id="deck-msg" class="muted" role="status" hidden></div>${cards}${retours}</div>`;
   dkFit();
   let tm;
+  const dflt=k=>String(D[k]||''),saved=k=>deckNotes[k]!==undefined?deckNotes[k]:dflt(k);
   $('#main').querySelectorAll('[data-deck]').forEach(ta=>{
-    ta.addEventListener('input',()=>{deckNotes[ta.dataset.deck]=ta.value;ta.parentElement.querySelector('.deck-reset').hidden=false;dkRefresh(ta.dataset.deck);clearTimeout(tm);tm=setTimeout(saveDeck,400);});
-    ta.addEventListener('blur',saveDeck);});
-  $('#main').querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',()=>{delete deckNotes[b.dataset.reset];saveDeck();render();}));
+    const k=ta.dataset.deck,rb=ta.parentElement.querySelector('.deck-reset');
+    ta.addEventListener('input',()=>{
+      if(deckValidate){if(ta.value===saved(k))delete deckDraft[k];else deckDraft[k]=ta.value;dkRefresh(k);dkState();}
+      else{deckNotes[k]=ta.value;dkRefresh(k);clearTimeout(tm);tm=setTimeout(saveDeck,400);}
+      rb.hidden=ta.value===dflt(k);});
+    ta.addEventListener('blur',()=>{if(!deckValidate)saveDeck();});});
+  $('#main').querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.reset;
+    if(deckValidate){if(saved(k)===dflt(k))delete deckDraft[k];else deckDraft[k]=dflt(k);}else{delete deckNotes[k];saveDeck();}
+    render();}));
+  const slideKeys=id=>(document.querySelector(`[data-slide="${id}"]`).dataset.keys||'').split(',');
+  const applyKeys=keys=>{keys.forEach(k=>{if(deckDraft[k]===undefined)return;const v=deckDraft[k];if(v.trim()===dflt(k).trim())delete deckNotes[k];else deckNotes[k]=v;delete deckDraft[k];});saveDeck();};
+  const dropKeys=keys=>keys.forEach(k=>delete deckDraft[k]);
+  const note=t=>{const m=$('#deck-msg');m.hidden=false;m.textContent=t;};
+  $('#main').querySelectorAll('[data-validate]').forEach(b=>b.addEventListener('click',()=>{applyKeys(slideKeys(b.dataset.validate));render();note('Modifications validées : elles sont maintenant dans la présentation, le PDF et le PowerPoint.');}));
+  $('#main').querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click',()=>{dropKeys(slideKeys(b.dataset.cancel));render();}));
+  const va=$('#deck-val-all');if(va)va.addEventListener('click',()=>{applyKeys(Object.keys(deckDraft));render();note('Toutes les modifications sont validées.');});
+  const ca=$('#deck-cancel-all');if(ca)ca.addEventListener('click',()=>{deckDraft={};render();});
+  const sw=$('#deck-validate');if(sw)sw.addEventListener('change',()=>{deckValidate=sw.checked;try{localStorage.setItem('li-deck-validate',deckValidate?'1':'0');}catch(e){}if(!deckValidate&&dkPending())applyKeys(Object.keys(deckDraft));render();});
+  dkState();
   $('#main').querySelectorAll('[data-img-del]').forEach(b=>b.addEventListener('click',()=>{deckImgs.splice(+b.dataset.imgDel,1);saveDeckImgs();render();}));
   const fi=$('#deck-img-file');if(fi)fi.addEventListener('change',async e=>{for(const f of [...e.target.files]){if(deckImgs.length>=4)break;const d=await dkShrink(f);if(d)deckImgs.push(d);}saveDeckImgs();render();});
   const up=$('#deck-upd');if(up)up.addEventListener('click',()=>{deckTakeSnap();render();const m=$('#deck-msg');m.hidden=false;m.textContent=`Statistiques mises à jour d’après le bilan (${deckSnap.posts.length} post${deckSnap.posts.length>1?'s':''}).`;});
@@ -460,9 +484,16 @@ function renderDeck(liveS,p){
   $('#main').querySelectorAll('[data-play]').forEach(b=>b.addEventListener('click',()=>deckPlay(+b.dataset.play)));
   $('#deck-dl').addEventListener('click',deckDownload);$('#deck-pdf').addEventListener('click',deckDownloadPdf);
 }
+// badges « non validé » et boutons Tout valider / Tout annuler
+function dkState(){
+  document.querySelectorAll('[data-slide]').forEach(c=>{const p=(c.dataset.keys||'').split(',').some(k=>deckDraft[k]!==undefined);c.classList.toggle('pending',p);const a=c.querySelector('.deck-actions');if(a)a.hidden=!p;});
+  const n=dkPending(),t=$('#deck-pending'),va=$('#deck-val-all'),ca=$('#deck-cancel-all');
+  if(t){t.hidden=!n;t.textContent=n?`${n} modification${n>1?'s':''} non validée${n>1?'s':''}`:'';}
+  if(va)va.hidden=!n;if(ca)ca.hidden=!n;
+}
 // remet à jour l'aperçu de la diapo qui contient le champ modifié
 function dkRefresh(key){
-  const s=deckPosts();const specs=deckSpecs(s);
+  const s=deckPosts();const specs=deckSpecsPreview(s);
   specs.forEach((sp,i)=>{if(sp.fields.some(f=>f.key===key)){const box=document.querySelector(`[data-prev="${sp.id}"]`);if(box){box.innerHTML=dkSlideHtml(sp);dkFit();}deckSpecsCur[i]=sp;}});
 }
 function dkFit(){document.querySelectorAll('.deck-prev').forEach(b=>{const k=b.clientWidth/1280;const sl=b.firstElementChild;if(sl)sl.style.transform=`scale(${k})`;});}
@@ -476,7 +507,7 @@ async function dkShrink(file){
 async function dkRun(label,btnId,fn){
   const msg=$('#deck-msg'),btns=document.querySelectorAll('#deck-dl,#deck-pdf');
   btns.forEach(b=>b.disabled=true);msg.hidden=false;msg.textContent=label;
-  try{const name=await fn(m=>{msg.textContent=m;});msg.textContent=`« ${name} » téléchargé.`;}
+  try{const name=await fn(m=>{msg.textContent=m;});msg.textContent=`« ${name} » téléchargé.${dkPending()?` Attention : ${dkPending()} modification${dkPending()>1?'s':''} non validée${dkPending()>1?'s':''} ne ${dkPending()>1?'sont':'est'} pas incluse${dkPending()>1?'s':''}.`:''}`;}
   catch(e){msg.textContent='Impossible de créer le fichier : '+(e&&e.message||e);}
   btns.forEach(b=>b.disabled=false);
 }
@@ -492,6 +523,7 @@ function deckDownloadPdf(){
 /* ---------- mode présentation (plein écran, sans télécharger) ---------- */
 function deckPlay(start){
   if(document.getElementById('deck-play'))return;
+  if(dkPending()){const m=document.getElementById('deck-msg');if(m){m.hidden=false;m.textContent=`Le diaporama montre la version validée : ${dkPending()} modification${dkPending()>1?'s':''} non validée${dkPending()>1?'s':''} ne ${dkPending()>1?'sont':'est'} pas incluse${dkPending()>1?'s':''}.`;}}
   const specs=deckSpecs(deckPosts());if(!specs.length)return;
   let i=Math.max(0,Math.min(start||0,specs.length-1)),hideTm;
   const ov=document.createElement('div');ov.id='deck-play';ov.tabIndex=-1;ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Présentation');

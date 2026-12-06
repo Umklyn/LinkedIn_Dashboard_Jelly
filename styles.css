@@ -296,3 +296,12 @@ body.dp-open{overflow:hidden}
 #deck-play .dp-ui button:hover:not(:disabled){background:rgba(255,255,255,.18)}
 #deck-play .dp-ui button:disabled{opacity:.35;cursor:default}
 #deck-play .dp-count{min-width:62px;text-align:center}
+
+.deck-mode{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-block:14px}
+.deck-switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:500;color:var(--ink)}
+.deck-switch input{width:18px;height:18px;accent-color:var(--brand)}
+.deck-pending{color:var(--orange);font-weight:600;font-size:14px}
+.deck-mode .deck-btns{margin-left:auto}
+.deck-slide.pending{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange)}
+.deck-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.deck-pending-badge{color:var(--orange);font-weight:600;font-size:13px}
