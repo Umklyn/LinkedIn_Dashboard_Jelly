@@ -341,10 +341,11 @@ function dkChartSvg(c){
     // en-tête : pastille « Mensuel » + puces de légende
     g+=`<rect x="1" y="4" width="84" height="28" rx="14" fill="#${DKC.surf2}" stroke="#${DKC.line}"/>`+dkSvgT(43,23,'Mensuel',{a:'middle',s:12.5,c:DKC.ink3});
     const chips=[['Impressions',DKC.orange,true],['Engagement',DKC.pink,true],['Interactions',DKC.lime,true]];
-    const cwid=chips.map(ch=>34+ch[0].length*7.6);const tw=cwid.reduce((a,b)=>a+b,0)+12;let cx0=W-tw;
-    g+=`<rect x="${cx0}" y="2" width="${tw}" height="32" rx="6" fill="#${DKC.surf2}"/>`;cx0+=6;
-    chips.forEach(([t,col,on],i)=>{if(on)g+=`<rect x="${cx0}" y="5" width="${cwid[i]-2}" height="26" rx="5" fill="#FFFFFF"/>`;
-      g+=`<circle cx="${cx0+14}" cy="18" r="4.5" fill="#${col}"/>`+dkSvgT(cx0+26,23,t,{s:12.5,b:on,c:on?DKC.brand:DKC.ink3});cx0+=cwid[i];});
+    // largeur de chaque pastille d'après son texte (gras 12,5 px ≈ 8,8 px par lettre) + marges, avec un espace entre les pastilles
+    const cwid=chips.map(ch=>46+ch[0].length*8.8),gap=6,pad=7;const tw=cwid.reduce((a,b)=>a+b,0)+gap*(chips.length-1)+pad*2;let cx0=W-tw-2;
+    g+=`<rect x="${cx0}" y="2" width="${tw}" height="34" rx="8" fill="#${DKC.surf2}"/>`;cx0+=pad;
+    chips.forEach(([t,col,on],i)=>{if(on)g+=`<rect x="${cx0}" y="5" width="${cwid[i]}" height="28" rx="6" fill="#FFFFFF"/>`;
+      g+=`<circle cx="${cx0+17}" cy="19" r="5" fill="#${col}"/>`+dkSvgT(cx0+31,24,t,{s:12.5,b:on,c:on?DKC.brand:DKC.ink3});cx0+=cwid[i]+gap;});
     // grille + axes (orange à gauche, vert à droite)
     for(let t=0;t<=4;t++){const y=pt+ih*(1-t/4);
       g+=(t?`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#${DKC.line}" stroke-dasharray="3 4"/>`:`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#${DKC.ink3}"/>`)
