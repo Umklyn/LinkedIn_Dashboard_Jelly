@@ -24,11 +24,12 @@ if(!dry){admin.initializeApp({credential:admin.credential.cert(require(keyPath))
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:null});
       const p=parseRows(rows);
       if(!p.date||p.date<startDate){skipped++;console.log(`- ${f} ignoré (${p.date||'sans date'} < ${startDate})`);continue;}
+      p.origDate=p.date; // date réelle de publication (celle de l'export), jamais remplacée par une date du calendrier
       p.importedAt=new Date().toISOString();
       if(dry){console.log(`~ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions)`);ok++;continue;}
       const ref=admin.firestore().doc('posts/'+p.id);
       const old=await ref.get();
-      if(old.exists){p.notes=old.data().notes;p.next=old.data().next;p.origDate=old.data().origDate;p.date=old.data().origDate?old.data().date:p.date;}
+      if(old.exists){p.notes=old.data().notes;p.next=old.data().next;}
       await ref.set(JSON.parse(JSON.stringify({...p,demographics:toFsDemo(p.demographics)})));
       console.log(`✓ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions)`);ok++;
     }catch(e){console.error(`✗ ${f} : ${e.message}`);}
