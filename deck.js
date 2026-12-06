@@ -20,7 +20,7 @@ const dkNorm=s=>Array.from(String(s||'')).map(ch=>{const c=ch.codePointAt(0);
   if(c>=0x1D5D4&&c<=0x1D5ED)return String.fromCharCode(65+c-0x1D5D4);
   if(c>=0x1D5EE&&c<=0x1D607)return String.fromCharCode(97+c-0x1D5EE);
   if(c>=0x1D7EC&&c<=0x1D7F5)return String.fromCharCode(48+c-0x1D7EC);
-  return ch;}).join('');
+  return ch;}).join('').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/\s{2,}/g,' ').trim();
 const dkTitle=p=>dkNorm(titleOf(p));
 const dkRuns=str=>String(str).split('**').map((t,i)=>({t,b:i%2===1})).filter(r=>r.t!=='');
 const dkK=v=>v>=1000?(v/1000).toLocaleString('fr-BE',{maximumFractionDigits:1})+' K':String(Math.round(v));
@@ -50,11 +50,11 @@ function deckDefaults(s){
   const perPost=n?Math.round(tot.impressions/n):0;
   return {
     'obj-title':'Raconter mon quotidien chez Publicis pour donner envie aux futurs talents',
-    'obj-1':'**Visibilité** : montrer à quoi ressemble vraiment une semaine en agence (spoiler : il y a du chocolat chaud ☕)',
+    'obj-1':'**Visibilité** : montrer à quoi ressemble vraiment une semaine en agence (spoiler : il y a du chocolat chaud)',
     'obj-2':'**Authenticité** : des posts sincères, avec mes mots, sans langue de bois',
-    'obj-3':'**Réseau** : étudiants, reconvertis, juniors et pros du digital, ceux que j’aurais aimé croiser avant d’arriver 🦁',
+    'obj-3':'**Réseau** : étudiants, reconvertis, juniors et pros du digital, ceux que j’aurais aimé croiser avant d’arriver',
     'vis-title':'Des posts qui voyagent, semaine après semaine',
-    'vis-intro':`En **${n} semaines** de posts : **${fmt(tot.impressions)} impressions**, dont **${fmt(tot.reached)} personnes touchées**. Pas mal pour une stagiaire qui a commencé par un « I’m thrilled to share… » 🦁`,
+    'vis-intro':`En **${n} semaines** de posts : **${fmt(tot.impressions)} impressions**, dont **${fmt(tot.reached)} personnes touchées**. Pas mal pour une stagiaire qui a commencé par un « I’m thrilled to share… »`,
     'vis-bullets':[
       `Ça voyage bien${top?` : record à ${fmt(top.impressions)} impressions pour « ${dkTrunc(dkTitle(top),40)} »`:''}.`,
       `${fmt(tot.engagements)} interactions : les gens ne font pas que passer, ils réagissent et ils m’écrivent.`,
@@ -68,13 +68,13 @@ function deckDefaults(s){
     'aud-title':'Une audience qui colle à la cible',
     'aud-text':`Un bon mix de profils marketing et digital${sect?` (${sect} en tête côté secteurs)`:''}${loc?`, très ancré en ${frLoc(loc[0])}`:''}.${comp&&share(aud['Entreprise'])>=50?` Beaucoup de collègues me lisent (${share(aud['Entreprise']).toLocaleString('fr-BE')} % des entreprises du top 5) : la prochaine étape, c’est d’aller chercher encore plus d’étudiants.`:''}`,
     'retours-title':'Des retours directs',
-    'retours-text':'Ce que je préfère : quand quelqu’un m’écrit après un post. Quelques messages et commentaires reçus 👇',
+    'retours-text':'Ce que je préfère : quand quelqu’un m’écrit après un post. Quelques messages et commentaires reçus.',
     'concl-title':'Conclusion',
     'concl-bullets':[
       `Objectif visibilité atteint : ${fmt(tot.impressions)} impressions en ${n} semaines.`,
       `${fmt(tot.engagements)} interactions et ${fmt(tot.followers)} nouveaux abonnés : la communauté répond présent.`,
       'Mes meilleurs posts sont ceux où je raconte vraiment mon quotidien. C’est la ligne à garder.',
-      'Prochaine étape : parler GEO et IA, et aller chercher les étudiants 🦁'].join('\n'),
+      'Prochaine étape : parler GEO et IA, et aller chercher les étudiants.'].join('\n'),
     'concl-quote':'Ces posts n’ont pas seulement donné de la visibilité à l’agence : ils montrent qui on est, accueillants, curieux et pas du tout ennuyeux.'
   };
 }
@@ -109,8 +109,8 @@ function deckSpecs(s){
   /* 1 · objectif */
   add('obj','Objectif',[F('obj-title','Titre du bandeau'),F('obj-1','Ligne 1 (**gras** avec deux étoiles)'),F('obj-2','Ligne 2'),F('obj-3','Ligne 3')],[
     stripes('left'),banner(0.9,1.0,6.6,1.9,'obj-title',20),
-    [['🎯','obj-1',3.9],['📣','obj-2',4.75],['🤝','obj-3',5.6]].map(([ic,key,y])=>[
-      {k:'text',x:3.9,y,w:0.6,h:0.6,text:ic,s:24,va:'middle',al:'center'},
+    [['01','obj-1',3.9],['02','obj-2',4.75],['03','obj-3',5.6]].map(([ic,key,y])=>[
+      {k:'text',x:3.9,y,w:0.7,h:0.6,text:ic,s:20,b:true,f:'h',c:DKC.orange,va:'middle'},
       ...txt({x:4.65,y,w:8.1,h:0.6,text:T(key),s:16,va:'middle',c:'111111'})]),
     logo('right')]);
 
@@ -190,7 +190,7 @@ function deckSpecs(s){
   add('concl','Conclusion',[F('concl-title','Titre du bandeau'),F('concl-bullets','Points (une ligne = une puce)',5),F('concl-quote','Phrase de fin',3)],[
     stripes('left'),banner(0.45,0.75,5.4,0.95,'concl-title',20),
     txt({x:3.9,y:2.2,w:8.7,h:3.2,text:T('concl-bullets'),s:16,bullets:true,va:'top',c:'111111'}),
-    T('concl-quote')?[{k:'text',x:3.9,y:5.75,w:0.6,h:0.8,text:'🏆',s:28,va:'middle',al:'center'},...txt({x:4.6,y:5.75,w:8.0,h:0.9,text:T('concl-quote'),s:14,i:true,va:'middle',c:'111111'})]:[],
+    T('concl-quote')?[{k:'rect',x:3.9,y:5.75,w:0.07,h:0.9,fill:DKC.orange},...txt({x:4.2,y:5.75,w:8.4,h:0.9,text:T('concl-quote'),s:14,i:true,va:'middle',c:'111111'})]:[],
     logo('right')]);
 
   return specs;
