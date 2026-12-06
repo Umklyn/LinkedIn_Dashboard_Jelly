@@ -87,7 +87,7 @@ async function importFiles(files){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:null});
       const p=parseRows(rows);
       const old=posts.find(x=>x.id===p.id);
-      if(old){p.notes=old.notes;p.next=old.next;}
+      if(old){p.notes=old.notes;p.next=old.next;if(old.networkPct!=null){p.networkPct=old.networkPct;p.networkInPct=old.networkInPct;}}
       p.importedAt=new Date().toISOString();
       const dbErr=await save(p);ok++;current=p.id;
       if(dbErr){st.className='status edit-only err';st.textContent=`« ${f.name} » sauvegardé sur cet appareil seulement — pas synchronisé en ligne (${dbErr}).`;}

@@ -16,6 +16,9 @@ if(!dry){admin.initializeApp({credential:admin.credential.cert(require(keyPath))
 
 (async()=>{
   const dir=path.join(root,'exports');
+  // % in/out du réseau : pas dans l'export .xlsx, relevé sur la page d'analytics de chaque post (exports/network.json, clé = ID du fichier)
+  const netFile=path.join(dir,'network.json');
+  const net=fs.existsSync(netFile)?JSON.parse(fs.readFileSync(netFile,'utf8')):{};
   const files=fs.readdirSync(dir).filter(f=>/\.xlsx$/i.test(f)&&!f.startsWith('~$'));
   let ok=0,skipped=0;
   for(const f of files){
@@ -25,11 +28,13 @@ if(!dry){admin.initializeApp({credential:admin.credential.cert(require(keyPath))
       const p=parseRows(rows);
       if(!p.date||p.date<startDate){skipped++;console.log(`- ${f} ignoré (${p.date||'sans date'} < ${startDate})`);continue;}
       p.origDate=p.date; // date réelle de publication (celle de l'export), jamais remplacée par une date du calendrier
+      const n=net[f.replace(/\.xlsx$/i,'')];
+      if(n){p.networkPct=n.out;p.networkInPct=n.in;} // networkPct = % hors réseau (champ du dashboard)
       p.importedAt=new Date().toISOString();
-      if(dry){console.log(`~ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions)`);ok++;continue;}
+      if(dry){console.log(`~ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions, hors réseau ${p.networkPct??'?'} %)`);ok++;continue;}
       const ref=admin.firestore().doc('posts/'+p.id);
       const old=await ref.get();
-      if(old.exists){p.notes=old.data().notes;p.next=old.data().next;}
+      if(old.exists){const o=old.data();p.notes=o.notes;p.next=o.next;if(!n&&o.networkPct!=null){p.networkPct=o.networkPct;p.networkInPct=o.networkInPct;}}
       await ref.set(JSON.parse(JSON.stringify({...p,demographics:toFsDemo(p.demographics)})));
       console.log(`✓ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions)`);ok++;
     }catch(e){console.error(`✗ ${f} : ${e.message}`);}
