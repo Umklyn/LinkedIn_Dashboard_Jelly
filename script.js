@@ -180,7 +180,7 @@ function renderWeeks(s,p){
 
 let view='dash', calMore=0, cal={};
 try{cal=JSON.parse(localStorage.getItem('li-cal')||'{}')||{};}catch(e){}
-function saveCal(){try{localStorage.setItem('li-cal',JSON.stringify(cal));}catch(e){}if(db){db.doc('cal/plan').set({items:cal}).catch(()=>{});}}
+function saveCal(){try{localStorage.setItem('li-cal',JSON.stringify(cal));}catch(e){}if(db){db.doc('cal/plan').set({items:cal},{merge:true}).catch(()=>{});}}
 let openDraft=null, editDraft=null, pendingRow=null, calMsg='', openLink=null;
 function countTxt(t){const n=[...t].length;return `<span class="${n>3000?'over':''}">${n.toLocaleString('fr-BE')} / 3 000 caractères</span> · environ les 210 premiers s'affichent avant « … voir plus »`;}
 const STATUS=[['idee','Idée'],['redac','En rédaction'],['pret','Prêt'],['pub','Publié']];
@@ -286,6 +286,7 @@ function render(){
   }
   $('#tabs').hidden=false;
   current=p.id;const idx=s.indexOf(p);const pr=idx>0?s[idx-1]:null;const nx=idx<s.length-1?s[idx+1]:null;
+  if(tab==='deck')return renderDeck(s,p);
   $('#head').innerHTML=tab==='evo'?`<div style="display:grid;gap:4px"><span class="eyebrow">Semaine ${isoWeek(p.date)} · Bilan LinkedIn. <button type="button" class="wknav" ${pr?`data-wk="${pr.id}"`:'disabled'} title="Semaine précédente">←</button><button type="button" class="wknav" ${nx?`data-wk="${nx.id}"`:'disabled'} title="Semaine suivante">→</button></span><h1>Évolution</h1></div>`
     :tab==='bilan'?`<div style="display:grid;gap:4px"><span class="eyebrow">Bilan cumulé · Bilan LinkedIn.</span><h1>Bilan</h1></div>`
     :`<div style="display:grid;gap:4px"><span class="eyebrow">Semaine ${isoWeek(p.date)} · Bilan LinkedIn. <button type="button" class="wknav" ${pr?`data-wk="${pr.id}"`:'disabled'} title="Semaine précédente">←</button><button type="button" class="wknav" ${nx?`data-wk="${nx.id}"`:'disabled'} title="Semaine suivante">→</button></span><h1>${esc(titleOf(p))}</h1>
@@ -553,7 +554,9 @@ try{firebase.auth().onAuthStateChanged(u=>{isAdmin=!!u;updateLoginBtn();render()
     const cdata=cdoc.exists&&cdoc.data();
     if((!cdata||!cdata.items||!Object.keys(cdata.items).length)&&Object.keys(cal).length)await db.doc('cal/plan').set({items:cal}).catch(()=>{});
   }catch(e){}
-  db.doc('cal/plan').onSnapshot(sn=>{const d=sn.data&&sn.data();if(d&&d.items){cal=d.items;try{localStorage.setItem('li-cal',JSON.stringify(cal));}catch(_){}if(view==='cal'&&!/INPUT|SELECT/.test(document.activeElement?.tagName||''))renderCal();}},()=>{});
+  db.doc('cal/plan').onSnapshot(sn=>{const d=sn.data&&sn.data();
+    if(d&&d.deck&&JSON.stringify(d.deck)!==JSON.stringify(deckNotes)){deckNotes=d.deck;try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(_){}if(tab==='deck'&&view!=='cal'&&!/TEXTAREA/.test(document.activeElement?.tagName||''))render();}
+   if(d&&d.items){cal=d.items;try{localStorage.setItem('li-cal',JSON.stringify(cal));}catch(_){}if(view==='cal'&&!/INPUT|SELECT/.test(document.activeElement?.tagName||''))renderCal();}},()=>{});
   db.collection('posts').onSnapshot(snap=>{
     posts=snap.docs.map(d=>d.data()).filter(Boolean).map(d=>JSON.parse(JSON.stringify(d))).map(d=>({...d,demographics:fromFsDemo(d.demographics)}));
     const f=document.activeElement&&/n-/.test(document.activeElement.id||'');

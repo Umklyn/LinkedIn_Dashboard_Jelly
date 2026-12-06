@@ -265,3 +265,9 @@ tr.cur td{background:var(--peri-soft)}
 
 .pdate{font:12px var(--font-body);color:var(--ink-2);background:transparent;border:1px solid var(--line);border-radius:4px;padding:2px 4px;margin-top:4px}
 .pdate-reset{border:0;background:none;color:var(--brand);cursor:pointer;font-size:14px;margin-left:4px}
+
+.deck-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.deck-grp{margin:10px 0 -6px}
+.deck-item{gap:10px}
+.deck-item h3{margin:0;font:600 17px var(--font-head);color:var(--ink)}
+.deck-item textarea{width:100%;min-height:64px;resize:vertical;font:14px/1.45 var(--font-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
