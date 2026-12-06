@@ -27,3 +27,11 @@ Jelly demande, Claude exécute. Pas de questions inutiles. Faire le travail dire
 
 ## Bonnes pratiques code
 Toujours séparer HTML, CSS et JS dans des fichiers différents. Ne jamais mettre de CSS ou JS inline dans le HTML.
+
+## Sync LinkedIn → dashboard
+Quand Jelly demande de mettre à jour le dashboard avec ses posts LinkedIn :
+1. Chrome : ouvrir `https://www.linkedin.com/in/me/recent-activity/all/`, scroller, récupérer les IDs via les liens `a[href*="analytics/post-summary"]` (la date d'un post = `new Date(Number(BigInt(id)>>22n))`).
+2. Ne garder que les posts dont la date ≥ `startDate` de `sync/config.json` (premier post : « I'm thrilled to share… Publicis », 22/09/2026).
+3. Pour chaque post : `https://www.linkedin.com/analytics/post-summary/urn:li:activity:<id>/` → bouton **Export** → .xlsx téléchargé dans `exports/` (demander le OK à Jelly avant de télécharger).
+4. `npm run sync:dry` pour vérifier, puis `npm run sync` (nécessite `service-account.json` à la racine, jamais commité).
+Import manuel (glisser le .xlsx dans le dashboard, connectée en admin) toujours possible en parallèle.
