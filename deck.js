@@ -10,7 +10,8 @@ function saveDeck(){try{localStorage.setItem('li-deck',JSON.stringify(deckNotes)
 function saveDeckImgs(){try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(e){}if(db){db.doc('cal/plan').set({deckImgs},{merge:true}).catch(()=>{});}}
 
 const DKC={brand:'5C0530',orange:'FF3D00',peri:'7280F0',lime:'B9E27A',pink:'F9C0E6',bg:'FDFAE8',surf:'FFFEF6',surf2:'F3EED6',line:'E9E2C6',ink2:'6B5360',ink3:'9A8A90',good:'2E7D4F',bad:'D23A0E',periSoft:'E3E6FC',limeDark:'7BAF3A',white:'FFFFFF'};
-const DK_HEAD='Georgia',DK_BODY='Arial';
+const DK_HEAD='Cambria',DK_BODY='Montserrat';
+const DK_FH="Cambria,Caladea,Georgia,serif",DK_FB="Montserrat,'Segoe UI',Arial,sans-serif";
 const DK_PAL=[DKC.orange,DKC.peri,DKC.lime,DKC.pink,DKC.brand];
 const DK_W=13.333,DK_H=7.5,PX=96;
 const dkTrunc=(t,n)=>{t=String(t||'');return t.length>n?t.slice(0,n-1)+'…':t;};
@@ -27,6 +28,7 @@ const dkK=v=>v>=1000?(v/1000).toLocaleString('fr-BE',{maximumFractionDigits:1})+
 
 /* ---------- données ---------- */
 function deckTotals(s){return s.reduce((a,x)=>{for(const k of Object.keys(a))a[k]+=x[k]||0;return a;},{impressions:0,reached:0,engagements:0,profileViews:0,followers:0,reactions:0,comments:0,reposts:0});}
+function deckNetPct(s){const w=s.filter(x=>x.networkPct!=null);const wt=w.reduce((a,x)=>a+x.impressions,0);return wt?Math.round(w.reduce((a,x)=>a+x.networkPct*x.impressions,0)/wt):null;}
 function deckAudCum(s,tot){
   const out={};
   ['Localisation','Séniorité','Secteur','Entreprise','Poste'].forEach(k=>{
@@ -41,164 +43,218 @@ function deckAudCum(s,tot){
 /* ---------- textes par défaut (modifiables dans l'onglet) ---------- */
 function deckDefaults(s){
   const tot=deckTotals(s),n=s.length,best=[...s].sort((a,b)=>b.impressions-a.impressions),top=best[0];
-  const aud=deckAudCum(s,tot);
+  const aud=deckAudCum(s,tot),netPct=deckNetPct(s);
+  const share=l=>{const t=(l||[]).slice(0,5).reduce((a,x)=>a+x[1],0)||1;return Math.round(l[0][1]/t*1000)/10;}; // même base que les graphiques (top 5 = 100 %)
+  const pc=v=>Math.round(v).toLocaleString('fr-BE')+' %';
   const sect=(aud['Secteur']||[]).slice(0,2).map(x=>frInd(x[0])).join(' et ');
   const loc=(aud['Localisation']||[])[0],comp=(aud['Entreprise']||[])[0];
-  const share=l=>{const t=(l||[]).slice(0,5).reduce((a,x)=>a+x[1],0)||1;return Math.round(l[0][1]/t*1000)/10;}; // même base que les graphiques (top 5 = 100 %)
   const months=monthlyGroups(s),bestMonth=[...months].sort((a,b)=>b.impressions-a.impressions)[0];
   const topRate=[...s].filter(x=>x.impressions>=300).sort((a,b)=>rate(b)-rate(a))[0];
-  const perPost=n?Math.round(tot.impressions/n):0;
+  const shareTop=top&&tot.impressions?pc(top.impressions/tot.impressions*100):'';
+  const exTop=n>1?Math.round((tot.impressions-top.impressions)/(n-1)):0;
+  const top5=best.slice(0,5).reduce((a,x)=>a+x.impressions,0);
+  const lastTwo=months.slice(-2);
+  const trend=lastTwo.length===2?` ${lastTwo[0].label} et ${lastTwo[1].label} se stabilisent autour de ${fmt((lastTwo[0].impressions+lastTwo[1].impressions)/2)} impressions, avec un engagement ${rate(lastTwo[1])>=rate(lastTwo[0])?'en hausse':'en retrait'} (${pctFmt(rate(lastTwo[0]))} puis ${pctFmt(rate(lastTwo[1]))}).`:'';
   return {
-    'obj-title':'Raconter mon quotidien chez Publicis pour donner envie aux futurs talents',
-    'obj-1':'**Visibilité** : montrer à quoi ressemble vraiment une semaine en agence (spoiler : il y a du chocolat chaud)',
-    'obj-2':'**Authenticité** : des posts sincères, avec mes mots, sans langue de bois',
-    'obj-3':'**Réseau** : étudiants, reconvertis, juniors et pros du digital, ceux que j’aurais aimé croiser avant d’arriver',
-    'vis-title':'Des posts qui voyagent, semaine après semaine',
-    'vis-intro':`En **${n} semaines** de posts : **${fmt(tot.impressions)} impressions**, dont **${fmt(tot.reached)} personnes touchées**. Pas mal pour une stagiaire qui a commencé par un « I’m thrilled to share… »`,
+    'cover-title':'Bilan LinkedIn de mon stage',
+    'cover-sub':'Jelisa Harris · Publicis Groupe Belgium',
+    'cover-meta':n?`${n} publications · du ${dateFr(s[0].date,{day:'numeric',month:'long'})} au ${dateFr(s[n-1].date)}`:'',
+    'thanks-title':'Merci',
+    'thanks-text':'Merci de votre attention. Je reste disponible pour échanger sur ces résultats et sur la suite à donner à ces publications.',
+    'thanks-contact':'Jelisa Harris · Publicis Groupe Belgium',
+    'obj-title':'Faire connaître la vie en agence auprès des étudiants et des jeunes professionnels, depuis mon profil LinkedIn',
+    'obj-1':'**Visibilité** : rendre visible le quotidien de l’équipe Search chez Publicis Groupe Belgium auprès d’une cible étudiante et junior',
+    'obj-2':'**Authenticité** : publier régulièrement, à la première personne, à partir de ce que je vis et apprends pendant mon stage',
+    'obj-3':'**Réseau** : toucher des étudiants, des profils en reconversion et des professionnels du digital, au-delà de mon cercle direct',
+    'vis-title':'Une portée solide et régulière sur LinkedIn',
+    'vis-intro':`Sur **${n} semaines** de publication, mes posts cumulent **${fmt(tot.impressions)} impressions** et ont touché **${fmt(tot.reached)} personnes**, soit environ ${(tot.reached?tot.impressions/tot.reached:0).toLocaleString('fr-BE',{minimumFractionDigits:1,maximumFractionDigits:1})} impressions par personne.`,
     'vis-bullets':[
-      `Ça voyage bien${top?` : record à ${fmt(top.impressions)} impressions pour « ${dkTrunc(dkTitle(top),40)} »`:''}.`,
-      `${fmt(tot.engagements)} interactions : les gens ne font pas que passer, ils réagissent et ils m’écrivent.`,
-      'Un témoignage de stagiaire, sincère et sans filtre, qui montre la vraie vie chez Publicis Groupe Belgium.'].join('\n'),
+      top?`Le post d’annonce concentre ${shareTop} des impressions ; hors ce pic, la moyenne est de ${fmt(exTop)} impressions par post.`:'',
+      `Engagement moyen de ${pctFmt(rate(tot))} sur ${fmt(tot.engagements)} interactions, stable d’un post à l’autre.`,
+      netPct!=null?`${netPct} % des impressions viennent de personnes hors de mon réseau.`:'',
+      `${fmt(tot.followers)} abonnés gagnés seulement : la visibilité se convertit encore peu en abonnements.`].filter(Boolean).join('\n'),
     'mois-title':'Mois par mois',
-    'mois-text':bestMonth?`**${bestMonth.label}** est le mois fort avec ${fmt(bestMonth.impressions)} impressions. Ensuite, c’est la régularité qui fait le job : environ ${fmt(perPost)} impressions par post et ${pctFmt(rate(tot))} d’engagement.`:'',
+    'mois-text':bestMonth?`**${bestMonth.label}** reste le mois le plus fort (${fmt(bestMonth.impressions)} impressions), porté par le post d’annonce.${trend}`:'',
     'posts-title':'Tous les posts, semaine par semaine',
-    'posts-text':top?`« ${dkTrunc(dkTitle(top),50)} » est en tête avec ${fmt(top.impressions)} impressions.${topRate&&topRate!==top?` Le plus engageant : « ${dkTrunc(dkTitle(topRate),40)} » (${pctFmt(rate(topRate))}).`:''}`:'',
-    'top-title':'Mes 5 meilleurs posts',
-    'top-text':'Ce qui marche le mieux : mon histoire, mes coulisses, ma vraie voix. Pas de jargon, juste du vécu. C’est ce qui donne envie de nous rejoindre.',
-    'aud-title':'Une audience qui colle à la cible',
-    'aud-text':`Un bon mix de profils marketing et digital${sect?` (${sect} en tête côté secteurs)`:''}${loc?`, très ancré en ${frLoc(loc[0])}`:''}.${comp&&share(aud['Entreprise'])>=50?` Beaucoup de collègues me lisent (${share(aud['Entreprise']).toLocaleString('fr-BE')} % des entreprises du top 5) : la prochaine étape, c’est d’aller chercher encore plus d’étudiants.`:''}`,
+    'posts-text':top?`« ${dkTrunc(dkTitle(top),50)} » arrive en tête (${fmt(top.impressions)} impressions).${topRate&&topRate!==top?` Le meilleur taux d’engagement revient à « ${dkTrunc(dkTitle(topRate),40)} » (${pctFmt(rate(topRate))}) : la portée et la discussion ne vont pas toujours ensemble.`:''}`:'',
+    'top-title':'Les 5 meilleurs posts',
+    'top-text':`Ces 5 posts réunissent ${pc(tot.impressions?top5/tot.impressions*100:0)} des impressions totales. Les contenus personnels (arrivée, parcours, vie d’équipe) dominent le classement, ce qui suggère que le vécu retient plus l’attention que l’information générale.`,
+    'aud-title':'Une audience cohérente avec la cible',
+    'aud-text':`${sect?`Les secteurs les plus représentés (${sect}) correspondent aux métiers de l’agence`:'L’audience correspond aux métiers de l’agence'}${loc?`, et l’audience est surtout ancrée en ${frLoc(loc[0])}`:''}.${comp&&share(aud['Entreprise'])>=50?` Une part importante des entreprises touchées (${share(aud['Entreprise']).toLocaleString('fr-BE')} % du top 5) appartient au groupe : élargir l’audience aux étudiants reste un axe de progression.`:''}`,
     'retours-title':'Des retours directs',
-    'retours-text':'Ce que je préfère : quand quelqu’un m’écrit après un post. Quelques messages et commentaires reçus.',
+    'retours-text':'Au-delà des chiffres, quelques échanges reçus après mes publications illustrent l’intérêt concret suscité.',
     'concl-title':'Conclusion',
     'concl-bullets':[
-      `Objectif visibilité atteint : ${fmt(tot.impressions)} impressions en ${n} semaines.`,
-      `${fmt(tot.engagements)} interactions et ${fmt(tot.followers)} nouveaux abonnés : la communauté répond présent.`,
-      'Mes meilleurs posts sont ceux où je raconte vraiment mon quotidien. C’est la ligne à garder.',
-      'Prochaine étape : parler GEO et IA, et aller chercher les étudiants.'].join('\n'),
-    'concl-quote':'Ces posts n’ont pas seulement donné de la visibilité à l’agence : ils montrent qui on est, accueillants, curieux et pas du tout ennuyeux.'
+      `Objectif de visibilité atteint : ${fmt(tot.impressions)} impressions et ${fmt(tot.reached)} personnes touchées en ${n} semaines.`,
+      `Un engagement stable (${pctFmt(rate(tot))})${netPct!=null?` et ${netPct} % d’impressions hors réseau`:''}.`,
+      'Les contenus personnels portent le plus : c’est la ligne éditoriale à conserver.',
+      'Axes de progression : convertir davantage en abonnés et élargir l’audience aux étudiants.'].join('\n'),
+    'concl-quote':'Ces publications donnent à voir l’agence de l’intérieur et contribuent à renforcer sa crédibilité auprès des futurs talents.'
   };
 }
 
-/* ---------- décor ---------- */
-let dkStripeCache=null;
-function dkStripes(){
-  if(dkStripeCache!==null)return dkStripeCache||null;
-  try{
-    if(typeof document==='undefined'){dkStripeCache=false;return null;}
-    const S=192,w=Math.round(2.6*S),h=Math.round(DK_H*S),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
-    g.fillStyle='#'+DKC.pink;const period=0.85*S,band=0.5*S;
-    for(let x=-h;x<w+h;x+=period){g.beginPath();g.moveTo(x,h);g.lineTo(x+band,h);g.lineTo(x+band+h,0);g.lineTo(x+h,0);g.closePath();g.fill();}
-    dkStripeCache=c.toDataURL('image/png');return dkStripeCache;
-  }catch(e){dkStripeCache=false;return null;}
-}
-
-/* ---------- description des diapos ---------- */
+/* ---------- description des diapos : même charte que le site (barre bordeaux, titres Cambria + filet orange, cartes, chiffres clés) ---------- */
 // items : {k:'rect'|'text'|'img'|'chart'|'table', x,y,w,h (pouces)…}
 function deckSpecs(s){
   const D=deckDefaults(s),T=key=>{const v=deckNotes[key];return String(v!==undefined?v:(D[key]||'')).trim();};
-  const tot=deckTotals(s),months=monthlyGroups(s),avgRate=s.length?s.reduce((a,x)=>a+rate(x),0)/s.length:0;
+  const tot=deckTotals(s),months=monthlyGroups(s),n=s.length,avgRate=n?s.reduce((a,x)=>a+rate(x),0)/n:0;
   const best=[...s].sort((a,b)=>b.impressions-a.impressions);
+  const period=n?`${dateFr(s[0].date,{day:'numeric',month:'short'})} – ${dateFr(s[n-1].date,{day:'numeric',month:'short',year:'numeric'})}`:'';
+  const X0=0.6,FW=12.13;
   const specs=[];
-  const stripes=side=>{const src=dkStripes();return src?[{k:'img',src,x:side==='left'?0:DK_W-2.6,y:0,w:2.6,h:DK_H,fit:'fill'}]:[];};
-  const logo=side=>({k:'img',src:'publicis-seal.png',x:side==='left'?0.35:side==='content'?10.0:DK_W-0.95,y:DK_H-0.85,w:0.5,h:0.6,fit:'contain'});
-  const banner=(x,y,w,h,text,size)=>[{k:'rect',x,y,w,h,fill:DKC.brand},{k:'text',x:x+0.3,y:y+0.1,w:w-0.6,h:h-0.2,text:T(text),s:size||18,b:true,c:DKC.bg,sp:3,va:'middle'}];
-  const txt=(o)=>o.text?[Object.assign({k:'text',s:13,c:DKC.brand,f:'b'},o)]:[];
-  const add=(id,title,fields,items,bg)=>specs.push({id,title,fields,items:items.flat(Infinity).filter(Boolean),bg:bg||DKC.bg});
   const F=(key,label,rows)=>({key,label,rows:rows||2});
+  const card=(x,y,w,h,o={})=>({k:'rect',x,y,w,h,fill:o.fill||DKC.surf,line:o.line||DKC.line,r:0.05});
+  const txt=o=>o.text?[Object.assign({k:'text',s:12,c:DKC.ink2,f:'b'},o)]:[];
+  const h2=(x,y,w,text)=>({k:'text',x,y,w,h:0.32,text,s:13,b:true,f:'h',c:DKC.brand,va:'middle'});
+  const kpi=(x,y,w,h,label,val,lead)=>[card(x,y,w,h,lead?{fill:DKC.brand,line:DKC.brand}:{}),
+    {k:'text',x:x+0.18,y:y+0.1,w:w-0.36,h:0.3,text:label,s:10,c:lead?DKC.pink:DKC.ink2,va:'top'},
+    {k:'text',x:x+0.18,y:y+0.38,w:w-0.36,h:h-0.5,text:val,s:28,b:true,f:'h',c:lead?DKC.bg:DKC.brand,va:'middle'}];
+  // cadre commun : barre bordeaux + logo, surtitre orange, titre avec filet orange
+  const frame=(eyebrow,title,big)=>{
+    const h=big?1.2:0.66,sz=big?30:(title.length>46?24:28);
+    return [
+      {k:'rect',x:0,y:0,w:DK_W,h:0.62,fill:DKC.brand},
+      {k:'img',src:'publicis-seal.png',x:X0,y:0.1,w:0.36,h:0.42,fit:'contain'},
+      {k:'text',x:1.08,y:0.1,w:5,h:0.42,text:'BILAN LINKEDIN',s:13,b:true,f:'h',c:DKC.orange,sp:2,va:'middle'},
+      {k:'text',x:7.6,y:0.1,w:5.13,h:0.42,text:period,s:10,c:DKC.pink,al:'right',va:'middle'},
+      {k:'text',x:0.88,y:0.82,w:9,h:0.26,text:String(eyebrow).toUpperCase(),s:10,b:true,c:DKC.orange,sp:2,va:'middle'},
+      {k:'rect',x:X0,y:1.1,w:0.08,h,fill:DKC.orange},
+      {k:'text',x:0.88,y:1.08,w:11.85,h:h+0.04,text:title,s:sz,b:true,f:'h',c:DKC.brand,va:'middle'}];
+  };
+  const add=(id,title,fields,items,bg,noFooter)=>specs.push({id,title,fields,items:items.flat(Infinity).filter(Boolean),bg:bg||DKC.bg,noFooter});
+
+  /* 0 · couverture */
+  add('cover','Couverture',[F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte')],[
+    card(0.9,0.9,0.95,1.1,{fill:DKC.bg,line:DKC.bg}),{k:'img',src:'publicis-seal.png',x:1.05,y:1.0,w:0.65,h:0.9,fit:'contain'},
+    {k:'text',x:0.9,y:2.95,w:8,h:0.3,text:'BILAN LINKEDIN',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+    {k:'rect',x:0.9,y:3.4,w:0.1,h:1.55,fill:DKC.orange},
+    {k:'text',x:1.25,y:3.35,w:11.2,h:1.65,text:T('cover-title'),s:46,b:true,f:'h',c:DKC.bg,va:'middle'},
+    txt({x:1.25,y:5.2,w:11,h:0.45,text:T('cover-sub'),s:18,c:DKC.pink,va:'middle'}),
+    txt({x:1.25,y:5.75,w:11,h:0.4,text:T('cover-meta'),s:12,c:'E9DCE2',va:'middle'})],DKC.brand,true);
 
   /* 1 · objectif */
-  add('obj','Objectif',[F('obj-title','Titre du bandeau'),F('obj-1','Ligne 1 (**gras** avec deux étoiles)'),F('obj-2','Ligne 2'),F('obj-3','Ligne 3')],[
-    stripes('left'),banner(0.9,1.0,6.6,1.9,'obj-title',20),
-    [['01','obj-1',3.9],['02','obj-2',4.75],['03','obj-3',5.6]].map(([ic,key,y])=>[
-      {k:'text',x:3.9,y,w:0.7,h:0.6,text:ic,s:20,b:true,f:'h',c:DKC.orange,va:'middle'},
-      ...txt({x:4.65,y,w:8.1,h:0.6,text:T(key),s:16,va:'middle',c:'111111'})]),
-    logo('right')]);
-
-  /* 2 · visibilité */
   {
-    const kp=[[fmt(tot.impressions),'Somme des impressions'],[fmt(tot.reached),'Membres touchés'],[fmt(tot.followers),'Nouveaux abonnés'],[pctFmt(rate(tot)),"Taux d'engagement"],[fmt(tot.engagements),'Interactions']];
-    const labels=months.map(m=>m.label);
-    add('vis','Visibilité',[F('vis-title','Titre du bandeau'),F('vis-intro','Phrase d’introduction',3),F('vis-bullets','Commentaires (une ligne = une puce)',6)],[
-      stripes('right'),banner(6.65,0.25,6.45,0.95,'vis-title',17),
-      txt({x:0.3,y:0.3,w:6.1,h:1.05,text:T('vis-intro'),s:13,va:'top'}),
-      kp.map(([v,l],i)=>[{k:'text',x:0.3+i*2.0,y:1.55,w:1.95,h:0.55,text:v,s:26,b:true,f:'h',c:DKC.brand,va:'middle'},{k:'text',x:0.3+i*2.0,y:2.1,w:1.95,h:0.3,text:l,s:9,c:DKC.ink2}]),
-      {k:'text',x:0.3,y:2.65,w:5,h:0.3,text:'Impressions par mois',s:11,b:true,c:DKC.brand},
-      {k:'chart',type:'bar',x:0.3,y:2.9,w:4.9,h:1.95,labels,values:months.map(m=>m.impressions),color:DKC.orange},
-      {k:'text',x:0.3,y:4.85,w:5,h:0.3,text:'Interactions par mois',s:11,b:true,c:DKC.brand},
-      {k:'chart',type:'bar',x:0.3,y:5.1,w:4.9,h:1.9,labels,values:months.map(m=>m.engagements),color:DKC.peri},
-      txt({x:5.5,y:3.0,w:4.9,h:3.8,text:T('vis-bullets'),s:13,bullets:true,va:'top',c:'111111'}),
-      logo('content')]);
+    const parts=['obj-1','obj-2','obj-3'].map(k=>{const t=T(k).replace(/\*\*/g,'');const i=t.indexOf(' : ');return i>0?[t.slice(0,i),t.slice(i+3)]:['',t];});
+    const w=(FW-0.28)/3;
+    add('obj','Objectif',[F('obj-title','Titre (objectif de la présentation)',3),F('obj-1','Point 1 : « Titre : texte »'),F('obj-2','Point 2'),F('obj-3','Point 3')],[
+      frame('Bilan de stage · Publicis Groupe Belgium',T('obj-title'),true),
+      parts.map(([hd,body],i)=>{const x=X0+i*(w+0.14);return [card(x,3.0,w,2.9),
+        {k:'text',x:x+0.25,y:3.15,w:1,h:0.6,text:'0'+(i+1),s:30,b:true,f:'h',c:DKC.orange,va:'middle'},
+        {k:'text',x:x+0.25,y:3.85,w:w-0.5,h:0.5,text:hd,s:20,b:true,f:'h',c:DKC.brand,va:'middle'},
+        ...txt({x:x+0.25,y:4.45,w:w-0.5,h:1.35,text:body,s:15,c:DKC.ink2,va:'top'})];}),
+      {k:'text',x:X0,y:6.2,w:FW,h:0.3,text:`${n} post${n>1?'s':''} · ${period}`,s:11,c:DKC.ink3}]);
+  }
+
+  /* 2 · visibilité : les 5 chiffres clés et le graphique d'évolution du site */
+  {
+    const netPct=deckNetPct(s);
+    const kp=[[fmt(tot.impressions),'Impressions totales',true],[pctFmt(rate(tot)),"Taux d'engagement moyen"],[fmt(tot.profileViews),'Vues du profil totales'],[fmt(tot.followers),'Abonnés gagnés'],...(netPct!=null?[[netPct+' %','Impressions hors du réseau']]:[])];
+    const kw=(FW-(kp.length-1)*0.14)/kp.length,cw=7.6;
+    add('vis','Visibilité',[F('vis-title','Titre'),F('vis-intro','Phrase d’introduction (**gras** avec deux étoiles)',3),F('vis-bullets','Ce que j’en retiens (une ligne = une puce)',6)],[
+      frame('Visibilité',T('vis-title')),
+      txt({x:X0,y:1.88,w:FW,h:0.72,text:T('vis-intro'),s:13,c:DKC.brand,va:'middle'}),
+      kp.map(([v,l,lead],i)=>kpi(X0+i*(kw+0.14),2.68,kw,1.15,l,v,lead)),
+      card(X0,4.0,cw,2.85),
+      {k:'chart',type:'evo',x:X0+0.15,y:4.1,w:cw-0.3,h:2.65,labels:months.map(m=>m.label),impressions:months.map(m=>m.impressions),rates:months.map(m=>rate(m)),interactions:months.map(m=>m.engagements)},
+      card(X0+cw+0.14,4.0,FW-cw-0.14,2.85),h2(X0+cw+0.34,4.1,3.2,'Ce que j’en retiens'),
+      txt({x:X0+cw+0.34,y:4.5,w:FW-cw-0.54,h:2.25,text:T('vis-bullets'),s:11.5,bullets:true,c:DKC.ink2,va:'top'})]);
   }
 
   /* 3 · mois par mois (impressions, interactions, engagement) */
   {
     const rows=[['Mois','Impressions','Interactions','Engagement'],['Total',fmt(tot.impressions),fmt(tot.engagements),pctFmt(avgRate)],...[...months].reverse().map(m=>[m.label,fmt(m.impressions),fmt(m.engagements),pctFmt(rate(m))])];
-    add('mois','Mois par mois',[F('mois-title','Titre du bandeau'),F('mois-text','Commentaire sous le tableau',3)],[
-      stripes('right'),banner(6.65,0.25,6.45,0.95,'mois-title',17),
-      {k:'table',x:0.3,y:1.6,w:9.6,colW:[3.6,2.0,2.0,2.0],rowH:0.5,rows,totalRow:1,fs:15},
-      txt({x:0.3,y:Math.min(6.2,1.6+0.5*(rows.length)+0.3),w:9.6,h:0.9,text:T('mois-text'),s:13,c:'111111'}),logo('content')]);
+    const rh=0.55,th=rows.length*rh,ch=th+0.3,tw=7.6;
+    const extra=[[fmt(n?tot.impressions/n:0),'Impressions par post (moyenne)'],[fmt(n?tot.engagements/n:0),'Interactions par post (moyenne)'],[(tot.reached?tot.impressions/tot.reached:0).toLocaleString('fr-BE',{minimumFractionDigits:1,maximumFractionDigits:1}),'Impressions par personne touchée']];
+    const ew=(FW-2*0.14)/3,ey=Math.max(1.95+ch+0.2,5.4);
+    add('mois','Mois par mois',[F('mois-title','Titre'),F('mois-text','Lecture (**gras** avec deux étoiles)',4)],[
+      frame('Évolution',T('mois-title')),
+      card(X0,1.95,tw,ch),{k:'table',x:X0+0.15,y:2.1,w:tw-0.3,colW:[2.5,1.6,1.6,1.6].map(v=>v*(tw-0.3)/7.3),rowH:rh,rows,totalRow:1,fs:12},
+      card(X0+tw+0.14,1.95,FW-tw-0.14,ch),h2(X0+tw+0.34,2.07,3.5,'Lecture'),
+      txt({x:X0+tw+0.34,y:2.5,w:FW-tw-0.54,h:ch-0.7,text:T('mois-text'),s:12.5,c:DKC.ink2,va:'top'}),
+      extra.map(([v,l],i)=>kpi(X0+i*(ew+0.14),ey,ew,1.2,l,v,false))]);
   }
 
   /* 4 · tous les posts (vision hebdomadaire) */
   {
-    const list=[...s].reverse();const rh=Math.max(0.28,Math.min(0.42,4.5/(list.length+2)));
+    const list=[...s].reverse(),rh=Math.max(0.27,Math.min(0.4,4.0/(list.length+2)));
     const rows=[['Post','Impressions','Touchées','Interactions','Engagement','Vues profil'],['Total',fmt(tot.impressions),fmt(tot.reached),fmt(tot.engagements),pctFmt(avgRate),fmt(tot.profileViews)],
-      ...list.map(x=>[dkTrunc(dkTitle(x),40),fmt(x.impressions),fmt(x.reached),fmt(x.engagements),pctFmt(rate(x)),fmt(x.profileViews)])];
-    add('posts','Tous les posts',[F('posts-title','Titre du bandeau'),F('posts-text','Commentaire sous le tableau',3)],[
-      stripes('right'),banner(6.65,0.25,6.45,0.95,'posts-title',16),
-      {k:'table',x:0.3,y:1.45,w:10.0,colW:[3.7,1.4,1.2,1.3,1.3,1.1],rowH:rh,rows,totalRow:1,fs:rh<0.34?10:12},
-      txt({x:0.3,y:Math.min(6.4,1.45+rh*rows.length+0.25),w:9.8,h:0.8,text:T('posts-text'),s:13,c:'111111'}),logo('content')]);
+      ...list.map(x=>[dkTrunc(dkTitle(x),46),fmt(x.impressions),fmt(x.reached),fmt(x.engagements),pctFmt(rate(x)),fmt(x.profileViews)])];
+    const ty=2.1,tb=ty+rh*rows.length;
+    add('posts','Tous les posts',[F('posts-title','Titre'),F('posts-text','Commentaire sous le tableau',3)],[
+      frame('Hebdomadaire',T('posts-title')),
+      card(X0,1.95,FW,4.9),
+      {k:'table',x:X0+0.15,y:ty,w:FW-0.3,colW:[4.9,1.4,1.3,1.5,1.4,1.4].map(v=>v*(FW-0.3)/11.9),rowH:rh,rows,totalRow:1,fs:rh<0.33?10:11.5},
+      txt({x:X0+0.2,y:Math.min(6.2,tb+0.12),w:FW-0.4,h:0.55,text:T('posts-text'),s:12,c:DKC.ink2,va:'top'})]);
   }
 
   /* 5 · 5 meilleurs posts */
   {
     const t5=best.slice(0,5);
-    const rows=[['Sujet','Publié le','Impressions','Interactions','Engagement'],...t5.map(x=>[dkTrunc(dkTitle(x),42),dateFr(x.date,{day:'numeric',month:'short'}),fmt(x.impressions),fmt(x.engagements),pctFmt(rate(x))]),
+    const rows=[['Sujet','Publié le','Impressions','Interactions','Engagement'],...t5.map(x=>[dkTrunc(dkTitle(x),44),dateFr(x.date,{day:'numeric',month:'short'}),fmt(x.impressions),fmt(x.engagements),pctFmt(rate(x))]),
       ['Total',' ',fmt(t5.reduce((a,x)=>a+x.impressions,0)),fmt(t5.reduce((a,x)=>a+x.engagements,0)),pctFmt(t5.length?t5.reduce((a,x)=>a+rate(x),0)/t5.length:0)]];
-    add('top','5 meilleurs posts',[F('top-title','Titre du bandeau'),F('top-text','Commentaire',4)],[
-      stripes('right'),banner(6.65,0.25,6.45,0.95,'top-title',17),
-      {k:'text',x:0.3,y:0.35,w:5.5,h:0.3,text:'Impressions par post',s:11,b:true,c:DKC.brand},
-      {k:'chart',type:'hbar',x:0.3,y:0.7,w:5.9,h:2.75,labels:t5.map(x=>dkTrunc(dkTitle(x),30)),values:t5.map(x=>x.impressions),color:DKC.orange},
-      txt({x:6.5,y:1.55,w:3.9,h:1.9,text:T('top-text'),s:12,va:'top',c:'111111'}),
-      {k:'table',x:0.3,y:3.7,w:10.0,colW:[4.0,1.4,1.5,1.5,1.6],rowH:0.4,rows,totalRow:rows.length-1,fs:12},logo('content')]);
+    add('top','5 meilleurs posts',[F('top-title','Titre'),F('top-text','Commentaire',4)],[
+      frame('Classement',T('top-title')),
+      card(X0,1.95,6.0,2.65),h2(X0+0.2,2.05,5,'Impressions par post'),
+      {k:'chart',type:'hbar',x:X0+0.15,y:2.4,w:5.7,h:2.1,labels:t5.map(x=>dkTrunc(dkTitle(x),32)),values:t5.map(x=>x.impressions),color:DKC.orange},
+      card(X0+6.14,1.95,FW-6.14,2.65),h2(X0+6.34,2.05,5,'Ce qui ressort'),
+      txt({x:X0+6.34,y:2.5,w:FW-6.54,h:2.0,text:T('top-text'),s:12.5,c:DKC.ink2,va:'top'}),
+      card(X0,4.75,FW,2.1),
+      {k:'table',x:X0+0.15,y:4.85,w:FW-0.3,colW:[4.6,1.5,1.9,1.9,1.9].map(v=>v*(FW-0.3)/11.8),rowH:0.285,rows,totalRow:rows.length-1,fs:10.5}]);
   }
 
   /* 6 · audience */
   {
     const aud=deckAudCum(s,tot);
-    const panels=[['Localisation','Localisation',frLoc],['Niveau hiérarchique','Séniorité',frSen],['Secteur d’activité','Secteur',frInd],['Entreprises touchées','Entreprise',n=>n],['Intitulé du poste','Poste',n=>n]].filter(p=>aud[p[1]]&&aud[p[1]].length);
-    const charts=panels.map(([title,k,tr],i)=>{
-      const top=aud[k].slice(0,5).map(([n,v])=>[tr(n),v]);const tt=top.reduce((a,x)=>a+x[1],0)||1;const vals=top.map(x=>Math.round(x[1]/tt*1000)/10);
-      const w=3.35,col=i<3?i:i-3,row=i<3?0:1;
-      return {k:'chart',type:'donut',title,x:0.3+col*w,y:row?4.35:1.65,w:w-0.1,h:2.7,labels:top.map((x,j)=>`${dkTrunc(x[0],24)} · ${vals[j].toLocaleString('fr-BE')} %`),values:vals,colors:DK_PAL.slice(0,top.length)};});
-    add('aud','Audience',[F('aud-title','Titre du bandeau'),F('aud-text','Commentaire',4)],[
-      stripes('right'),banner(6.65,0.25,6.45,0.95,'aud-title',17),
-      txt({x:0.3,y:0.25,w:6.1,h:1.3,text:T('aud-text'),s:11.5,va:'top',c:'111111'}),
-      charts,logo('content')]);
+    const panels=[['Localisation','Localisation',frLoc],['Niveau hiérarchique','Séniorité',frSen],['Secteur d’activité','Secteur',frInd],['Entreprises touchées','Entreprise',x=>x],['Intitulé du poste','Poste',x=>x]].filter(p=>aud[p[1]]&&aud[p[1]].length);
+    const cards=panels.map(([title,k,tr],i)=>{
+      const top=aud[k].slice(0,5).map(([nm,v])=>[tr(nm),v]);const tt=top.reduce((a,x)=>a+x[1],0)||1;const vals=top.map(x=>Math.round(x[1]/tt*1000)/10);
+      const row=i<3?0:1,cols=row?2:3,col=row?i-3:i,w=(FW-(cols-1)*0.14)/cols,x=X0+col*(w+0.14),y=row?4.82:2.62,h=row?2.03:2.08;
+      return [card(x,y,w,h),h2(x+0.2,y+0.08,w-0.4,title),
+        {k:'chart',type:'donut',x:x+0.1,y:y+0.44,w:w-0.2,h:h-0.52,names:top.map(t=>dkTrunc(t[0],i<3?22:34)),values:vals,colors:DK_PAL.slice(0,top.length)}];});
+    add('aud','Audience',[F('aud-title','Titre'),F('aud-text','Commentaire',4)],[
+      frame('Audience',T('aud-title')),
+      txt({x:X0,y:1.86,w:FW,h:0.66,text:T('aud-text'),s:12,c:DKC.brand,va:'middle'}),
+      cards]);
   }
 
   /* 7 · retours directs (seulement si des captures sont ajoutées) */
   if(deckImgs.length){
-    const n=deckImgs.length,w=Math.min(4.3,(8.9-(n-1)*0.2)/n);
-    add('ret','Retours directs',[F('retours-title','Titre du bandeau'),F('retours-text','Texte d’introduction',3)],[
-      stripes('left'),banner(0.45,0.75,6.4,1.3,'retours-title',18),
-      txt({x:3.9,y:2.3,w:9.0,h:1.0,text:T('retours-text'),s:15,c:'111111'}),
-      deckImgs.map((src,i)=>({k:'img',src,x:3.9+i*(w+0.2),y:3.45,w,h:3.4,fit:'contain'})),logo('right')]);
+    const k=deckImgs.length,w=Math.min(4.0,(FW-(k-1)*0.14)/k);
+    add('ret','Retours directs',[F('retours-title','Titre'),F('retours-text','Texte d’introduction',3)],[
+      frame('Retours',T('retours-title')),
+      txt({x:X0,y:1.88,w:FW,h:0.7,text:T('retours-text'),s:13,c:DKC.brand,va:'middle'}),
+      deckImgs.map((src,i)=>{const x=X0+i*(w+0.14);return [card(x,2.7,w,4.15),{k:'img',src,x:x+0.12,y:2.82,w:w-0.24,h:3.91,fit:'contain'}];})]);
   }
 
   /* 8 · conclusion */
-  add('concl','Conclusion',[F('concl-title','Titre du bandeau'),F('concl-bullets','Points (une ligne = une puce)',5),F('concl-quote','Phrase de fin',3)],[
-    stripes('left'),banner(0.45,0.75,5.4,0.95,'concl-title',20),
-    txt({x:3.9,y:2.2,w:8.7,h:3.2,text:T('concl-bullets'),s:16,bullets:true,va:'top',c:'111111'}),
-    T('concl-quote')?[{k:'rect',x:3.9,y:5.75,w:0.07,h:0.9,fill:DKC.orange},...txt({x:4.2,y:5.75,w:8.4,h:0.9,text:T('concl-quote'),s:14,i:true,va:'middle',c:'111111'})]:[],
-    logo('right')]);
+  add('concl','Conclusion',[F('concl-title','Titre'),F('concl-bullets','Points (une ligne = une puce)',5),F('concl-quote','Phrase de fin',3)],[
+    frame('Pour finir',T('concl-title')),
+    card(X0,1.95,7.7,3.55),
+    txt({x:X0+0.3,y:2.2,w:7.1,h:3.1,text:T('concl-bullets'),s:14,bullets:true,c:DKC.brand,va:'top'}),
+    kpi(X0+7.84,1.95,FW-7.84,1.1,'Impressions',fmt(tot.impressions),true),
+    kpi(X0+7.84,3.15,FW-7.84,1.1,'Interactions',fmt(tot.engagements),false),
+    kpi(X0+7.84,4.35,FW-7.84,1.15,'Abonnés gagnés',fmt(tot.followers),false),
+    T('concl-quote')?[card(X0,5.7,FW,1.15),{k:'rect',x:X0,y:5.7,w:0.08,h:1.15,fill:DKC.orange},...txt({x:X0+0.35,y:5.75,w:FW-0.7,h:1.05,text:T('concl-quote'),s:14,i:true,c:DKC.brand,f:'h',va:'middle'})]:[]]);
 
+  /* 9 · remerciements */
+  add('thanks','Remerciements',[F('thanks-title','Titre',1),F('thanks-text','Message',3),F('thanks-contact','Contact')],[
+    card(0.9,0.9,0.95,1.1,{fill:DKC.bg,line:DKC.bg}),{k:'img',src:'publicis-seal.png',x:1.05,y:1.0,w:0.65,h:0.9,fit:'contain'},
+    {k:'text',x:0.9,y:2.95,w:8,h:0.3,text:'PUBLICIS GROUPE BELGIUM',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+    {k:'rect',x:0.9,y:3.4,w:0.1,h:1.3,fill:DKC.orange},
+    {k:'text',x:1.25,y:3.35,w:11.2,h:1.4,text:T('thanks-title'),s:60,b:true,f:'h',c:DKC.bg,va:'middle'},
+    txt({x:1.25,y:5.0,w:9.5,h:0.9,text:T('thanks-text'),s:16,c:DKC.pink,va:'top'}),
+    txt({x:1.25,y:6.05,w:11,h:0.4,text:T('thanks-contact'),s:12,c:'E9DCE2',va:'middle'})],DKC.brand,true);
+
+  // pied de page commun : source + numéro
+  specs.forEach((sp,i)=>{if(sp.noFooter)return;sp.items.push(
+    {k:'text',x:X0,y:7.14,w:8,h:0.24,text:`Source : LinkedIn Analytics · ${n} post${n>1?'s':''}`,s:9,c:DKC.ink3,va:'middle'},
+    {k:'text',x:DK_W-1.6,y:7.14,w:1.0,h:0.24,text:`${i+1} / ${specs.length}`,s:9,c:DKC.ink3,al:'right',va:'middle'});});
   return specs;
 }
 
 /* ---------- rendu HTML (aperçu + PDF) ---------- */
 const dkPx=v=>Math.round(v*PX*100)/100;
-function dkSvg(w,h,inner){return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" font-family="Arial,Helvetica,sans-serif">${inner}</svg>`;}
+function dkSvg(w,h,inner){return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" font-family="Montserrat,'Segoe UI',Arial,sans-serif">${inner}</svg>`;}
 function dkSvgT(x,y,t,o={}){return `<text x="${x}" y="${y}" font-size="${o.s||11}" fill="#${o.c||DKC.ink2}" text-anchor="${o.a||'start'}"${o.b?' font-weight="700"':''}${o.f?` font-family="${o.f}"`:''}${o.rot?` transform="rotate(${o.rot} ${x} ${y})"`:''}>${esc(t)}</text>`;}
 function dkChartSvg(c){
   const W=Math.round(c.w*PX),H=Math.round(c.h*PX);let g='';
@@ -207,16 +263,40 @@ function dkChartSvg(c){
     [0,.5,1].forEach(f=>{const y=pt+ih*(1-f);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#${DKC.line}" stroke-dasharray="3 3"/>`+dkSvgT(pl-6,y+4,dkK(mx*f),{a:'end',s:10,c:DKC.ink3});});
     c.values.forEach((v,i)=>{const bh=ih*v/mx,x=pl+i*bw+bw*.2,y=pt+ih-bh;
       g+=`<rect x="${x}" y="${y}" width="${bw*.6}" height="${Math.max(bh,0)}" rx="3" fill="#${c.color}"/>`+dkSvgT(x+bw*.3,y-5,fmt(v),{a:'middle',s:10,b:true,c:DKC.brand})+dkSvgT(x+bw*.3,H-8,c.labels[i],{a:'middle',s:10.5,c:DKC.ink2});});
+  }else if(c.type==='evo'){
+    const n=c.labels.length,hd=40,pl=62,pr=52,pt=hd+14,pb=30,iw=W-pl-pr,ih=H-pt-pb,slot=iw/Math.max(n,1);
+    const mxI=niceMax(Math.max(...c.impressions,1)),mxX=niceMax(Math.max(...c.interactions,1)),LIME='A9D463';
+    // en-tête : pastille « Mensuel » + puces de légende
+    g+=`<rect x="1" y="4" width="84" height="28" rx="14" fill="#${DKC.surf2}" stroke="#${DKC.line}"/>`+dkSvgT(43,23,'Mensuel',{a:'middle',s:12.5,c:DKC.ink3});
+    const chips=[['Impressions',DKC.orange,true],['Engagement',DKC.pink,true],['Vues du profil','3C7A55',false],['Interactions',DKC.lime,true]];
+    const cwid=chips.map(ch=>34+ch[0].length*7.6);const tw=cwid.reduce((a,b)=>a+b,0)+12;let cx0=W-tw;
+    g+=`<rect x="${cx0}" y="2" width="${tw}" height="32" rx="6" fill="#${DKC.surf2}"/>`;cx0+=6;
+    chips.forEach(([t,col,on],i)=>{if(on)g+=`<rect x="${cx0}" y="5" width="${cwid[i]-2}" height="26" rx="5" fill="#FFFFFF"/>`;
+      g+=`<circle cx="${cx0+14}" cy="18" r="4.5" fill="#${col}"/>`+dkSvgT(cx0+26,23,t,{s:12.5,b:on,c:on?DKC.brand:DKC.ink3});cx0+=cwid[i];});
+    // grille + axes (orange à gauche, vert à droite)
+    for(let t=0;t<=4;t++){const y=pt+ih*(1-t/4);
+      g+=(t?`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#${DKC.line}" stroke-dasharray="3 4"/>`:`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#${DKC.ink3}"/>`)
+        +dkSvgT(pl-10,y+4,Math.round(mxI*t/4).toLocaleString('fr-BE'),{a:'end',s:11,c:DKC.orange})+dkSvgT(W-pr+10,y+4,Math.round(mxX*t/4).toLocaleString('fr-BE'),{s:11,c:LIME});}
+    const bw=Math.min(60,slot*.27),pts=[];
+    c.labels.forEach((lb,i)=>{
+      const cx=pl+slot*(i+.5),last=i===n-1,bh=ih*c.impressions[i]/mxI,eh=Math.max(4,Math.min(40,c.rates[i]*100*5.5)),py=pt+ih-ih*c.interactions[i]/mxX;
+      g+=`<rect x="${cx-bw-3}" y="${pt+ih-bh}" width="${bw}" height="${bh}" rx="3" fill="#${DKC.orange}" fill-opacity="${last?1:.55}"/>`
+        +`<rect x="${cx+3}" y="${pt+ih-eh}" width="${bw}" height="${eh}" rx="3" fill="#${DKC.pink}" fill-opacity="${last?1:.8}"/>`
+        +dkSvgT(cx+3+bw/2,pt+ih-eh-6,pctFmt(c.rates[i]),{a:'middle',s:11,b:true,c:'E8A6D2'})
+        +dkSvgT(cx,H-8,lb,{a:'middle',s:12,b:last,c:last?DKC.brand:DKC.ink3,f:DK_FH});
+      pts.push([cx,py,last]);});
+    if(pts.length>1)g+=`<polyline points="${pts.map(p=>p[0]+','+p[1]).join(' ')}" fill="none" stroke="#${LIME}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    pts.forEach(([x,y,last])=>{g+=last?`<circle cx="${x}" cy="${y}" r="11" fill="#${LIME}" fill-opacity=".22"/><circle cx="${x}" cy="${y}" r="6" fill="#${LIME}" stroke="#fff" stroke-width="2"/>`:`<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#${LIME}" stroke-width="2.5"/>`;});
   }else if(c.type==='hbar'){
-    const n=c.labels.length,lw=Math.min(W*.42,230),pr=44,rh=H/Math.max(n,1),mx=Math.max(...c.values,1);
-    c.values.forEach((v,i)=>{const bw=(W-lw-pr)*v/mx,y=i*rh+rh*.18;
-      g+=dkSvgT(lw-8,y+rh*.32+4,c.labels[i],{a:'end',s:11,c:DKC.brand})+`<rect x="${lw}" y="${y}" width="${bw}" height="${rh*.64}" rx="3" fill="#${c.color}"/>`+dkSvgT(lw+bw+6,y+rh*.32+4,dkK(v),{s:11,b:true,c:DKC.brand});});
+    const n=c.labels.length,lw=Math.min(W*.4,210),pr=50,rh=H/Math.max(n,1),mx=Math.max(...c.values,1),bh=Math.min(16,rh*.5);
+    c.values.forEach((v,i)=>{const bw=Math.max(4,(W-lw-pr)*v/mx),cy=i*rh+rh/2;
+      g+=dkSvgT(lw-10,cy+4,c.labels[i],{a:'end',s:11,c:DKC.ink2})+`<rect x="${lw}" y="${cy-bh/2}" width="${W-lw-pr}" height="${bh}" rx="${bh/2}" fill="#${DKC.surf2}"/><rect x="${lw}" y="${cy-bh/2}" width="${bw}" height="${bh}" rx="${bh/2}" fill="#${c.color}"/>`+dkSvgT(W-pr+8,cy+4,fmt(v),{s:11.5,b:true,c:DKC.brand});});
   }else if(c.type==='donut'){
-    const n=c.values.length,tot=c.values.reduce((a,b)=>a+b,0)||1,titleH=c.title?26:0,lh=n*15+4,R=Math.max(20,Math.min(W-16,H-titleH-lh-8)/2),cx=W/2,cy=titleH+R+4,sw=R*.42,rr=R-sw/2,C=2*Math.PI*rr;
-    if(c.title)g+=dkSvgT(W/2,16,c.title,{a:'middle',s:13,b:true,c:DKC.brand,f:'Georgia,serif'});
+    const n=c.values.length,tot=c.values.reduce((a,b)=>a+b,0)||1,R=Math.max(20,Math.min(H-6,W*.42)/2),cx=R+6,cy=H/2,sw=R*.42,rr=R-sw/2,C=2*Math.PI*rr;
     g+=`<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#${DKC.surf2}" stroke-width="${sw}"/>`;
     let off=0;c.values.forEach((v,i)=>{const len=Math.max(0,C*v/tot-(n>1?2:0));g+=`<circle cx="${cx}" cy="${cy}" r="${rr}" fill="none" stroke="#${c.colors[i]}" stroke-width="${sw}" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}" transform="rotate(-90 ${cx} ${cy})"/>`;off+=C*v/tot;});
-    const ly=cy+R+18;c.labels.forEach((l,i)=>{g+=`<rect x="8" y="${ly+i*15-9}" width="9" height="9" rx="2" fill="#${c.colors[i]}"/>`+dkSvgT(22,ly+i*15,l,{s:10.5,c:DKC.ink2});});
+    const lx=cx+R+22,lh=Math.min(22,(H-8)/Math.max(n,1)),ly=cy-(n-1)*lh/2+4;
+    c.names.forEach((nm,i)=>{const y=ly+i*lh;g+=`<rect x="${lx}" y="${y-9}" width="10" height="10" rx="2" fill="#${c.colors[i]}"/>`+dkSvgT(lx+16,y,nm,{s:10.5,c:DKC.ink2})+dkSvgT(W-4,y,c.values[i].toLocaleString('fr-BE')+' %',{a:'end',s:11.5,b:true,c:DKC.brand,f:DK_FH});});
   }
   return dkSvg(W,H,g);
 }
@@ -225,11 +305,11 @@ function dkTableHtml(it){
   const rows=it.rows.map((r,ri)=>`<tr>${r.map((t,ci)=>{
     const head=ri===0,tot=ri===it.totalRow;
     return `<td style="padding:0 ${dkPx(.1)}px;height:${dkPx(it.rowH)}px;text-align:${ci===0?'left':'right'};${head?`background:#${DKC.brand};color:#${DKC.bg};font-weight:700;`:tot?`background:#${DKC.periSoft};font-weight:700;border-bottom:${bd};`:`border-bottom:${bd};`}">${esc(t)}</td>`;}).join('')}</tr>`).join('');
-  return `<table style="position:absolute;left:${dkPx(it.x)}px;top:${dkPx(it.y)}px;width:${dkPx(it.w)}px;border-collapse:collapse;table-layout:fixed;font-size:${it.fs*PX/72}px;color:#${DKC.brand}"><colgroup>${it.colW.map(w=>`<col style="width:${dkPx(w)}px">`).join('')}</colgroup>${rows}</table>`;
+  return `<table style="position:absolute;left:${dkPx(it.x)}px;top:${dkPx(it.y)}px;width:${dkPx(it.w)}px;border-collapse:collapse;table-layout:fixed;font-family:${DK_FB};font-size:${it.fs*PX/72}px;color:#${DKC.brand}"><colgroup>${it.colW.map(w=>`<col style="width:${dkPx(w)}px">`).join('')}</colgroup>${rows}</table>`;
 }
 function dkItemHtml(it){
   const box=`left:${dkPx(it.x)}px;top:${dkPx(it.y)}px;width:${dkPx(it.w)}px;height:${dkPx(it.h)}px`;
-  if(it.k==='rect')return `<div style="position:absolute;${box};background:#${it.fill}"></div>`;
+  if(it.k==='rect')return `<div style="position:absolute;${box};background:#${it.fill};${it.line?`border:1px solid #${it.line};`:''}border-radius:${dkPx(it.r||0)}px"></div>`;
   if(it.k==='img')return `<img src="${it.src}" alt="" style="position:absolute;${box};object-fit:${it.fit==='fill'?'fill':'contain'}">`;
   if(it.k==='chart')return `<div style="position:absolute;${box}">${dkChartSvg(it)}</div>`;
   if(it.k==='table')return dkTableHtml(it);
@@ -237,7 +317,7 @@ function dkItemHtml(it){
   const paras=String(it.text).split('\n').map(p=>{
     const runs=dkRuns(p).map(r=>`<span${r.b?' style="font-weight:700"':''}>${esc(r.t)}</span>`).join('')||'&nbsp;';
     return it.bullets?`<div style="display:flex;gap:${dkPx(.14)}px;margin-bottom:${dkPx(.1)}px"><span>•</span><span>${runs}</span></div>`:`<div style="margin-bottom:${dkPx(.06)}px">${runs}</div>`;}).join('');
-  return `<div style="position:absolute;${box};display:flex;flex-direction:column;justify-content:${va};text-align:${it.al||'left'};font-size:${fs}px;line-height:1.22;letter-spacing:${(it.sp||0)*PX/72}px;font-family:${it.f==='h'?'Georgia,serif':'Arial,Helvetica,sans-serif'};color:#${it.c||DKC.brand};${it.b?'font-weight:700;':''}${it.i?'font-style:italic;':''}overflow:hidden">${paras}</div>`;
+  return `<div style="position:absolute;${box};display:flex;flex-direction:column;justify-content:${va};text-align:${it.al||'left'};font-size:${fs}px;line-height:1.22;letter-spacing:${(it.sp||0)*PX/72}px;font-family:${it.f==='h'?DK_FH:DK_FB};color:#${it.c||DKC.brand};${it.b?'font-weight:700;':''}${it.i?'font-style:italic;':''}overflow:hidden">${paras}</div>`;
 }
 const dkSlideHtml=sp=>`<div class="dk-slide" style="background:#${sp.bg}">${sp.items.map(dkItemHtml).join('')}</div>`;
 
@@ -246,6 +326,14 @@ async function dkResolve(src){
   if(/^data:/.test(src))return src;
   try{const r=await fetch(src);const b=await r.blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b);});}catch(e){return null;}
 }
+// SVG → PNG (pour que le graphique d'évolution soit identique à celui du site dans le PowerPoint)
+async function dkSvgPng(svg,w,h){
+  try{
+    if(typeof document==='undefined')return null;
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
+    const c=document.createElement('canvas');c.width=w*3;c.height=h*3;const g=c.getContext('2d');g.scale(3,3);g.drawImage(img,0,0,w,h);return c.toDataURL('image/png');
+  }catch(e){return null;}
+}
 async function deckBuild(Pptx,s,opts={}){
   const pres=new Pptx();
   pres.layout='LAYOUT_WIDE';pres.title='Bilan LinkedIn';pres.author='Jelisa Harris';pres.company='Publicis Groupe Belgium';
@@ -253,7 +341,7 @@ async function deckBuild(Pptx,s,opts={}){
   for(const sp of specs){
     const sl=pres.addSlide();sl.background={color:sp.bg};
     for(const it of sp.items){
-      if(it.k==='rect')sl.addShape(pres.shapes.RECTANGLE,{x:it.x,y:it.y,w:it.w,h:it.h,fill:{color:it.fill},line:{color:it.fill,width:0}});
+      if(it.k==='rect')sl.addShape(it.r?pres.shapes.ROUNDED_RECTANGLE:pres.shapes.RECTANGLE,{x:it.x,y:it.y,w:it.w,h:it.h,fill:{color:it.fill},line:{color:it.line||it.fill,width:it.line?0.75:0},...(it.r?{rectRadius:it.r}:{})});
       else if(it.k==='img'){if(!(it.src in cache))cache[it.src]=await dkResolve(it.src);if(cache[it.src])sl.addImage({data:cache[it.src],x:it.x,y:it.y,w:it.w,h:it.h,sizing:it.fit==='fill'?undefined:{type:'contain',w:it.w,h:it.h}});}
       else if(it.k==='text'){
         const paras=String(it.text).split('\n'),runs=[];
@@ -271,7 +359,12 @@ async function deckBuild(Pptx,s,opts={}){
         const ax={catAxisLabelFontSize:10,catAxisLabelColor:DKC.ink2,catAxisLabelFontFace:DK_BODY,valAxisLabelFontSize:10,valAxisLabelColor:DKC.ink3};
         if(it.type==='bar')sl.addChart(pres.charts.BAR,[{name:'Valeurs',labels:it.labels,values:it.values}],{x:it.x,y:it.y,w:it.w,h:it.h,chartColors:[it.color],barGapWidthPct:60,showLegend:false,showValue:true,dataLabelFormatCode:'#,##0',dataLabelFontSize:10,dataLabelColor:DKC.brand,dataLabelPosition:'outEnd',valGridLine:{color:DKC.line,style:'dash',size:0.75},catGridLine:{style:'none'},valAxisLabelFormatCode:'#,##0',...ax});
         else if(it.type==='hbar')sl.addChart(pres.charts.BAR,[{name:'Impressions',labels:it.labels,values:it.values}],{x:it.x,y:it.y,w:it.w,h:it.h,barDir:'bar',chartColors:[it.color],catAxisOrientation:'maxMin',valAxisHidden:true,valGridLine:{style:'none'},catGridLine:{style:'none'},showLegend:false,showValue:true,dataLabelFormatCode:'#,##0',dataLabelFontSize:11,dataLabelColor:DKC.brand,dataLabelPosition:'outEnd',barGapWidthPct:45,...ax,catAxisLabelFontSize:11,catAxisLabelColor:DKC.brand});
-        else if(it.type==='donut')sl.addChart(pres.charts.DOUGHNUT,[{name:it.title,labels:it.labels,values:it.values}],{x:it.x,y:it.y,w:it.w,h:it.h,holeSize:55,chartColors:it.colors,showLegend:true,legendPos:'b',legendFontSize:9,legendColor:DKC.ink2,legendFontFace:DK_BODY,showTitle:true,title:it.title,titleFontSize:12,titleColor:DKC.brand,titleFontFace:DK_HEAD,showPercent:false,showValue:false,showLabel:false,dataBorder:{pt:2,color:DKC.bg}});
+        else if(it.type==='donut')sl.addChart(pres.charts.DOUGHNUT,[{name:'Répartition',labels:it.names.map((nm,i)=>`${nm} · ${it.values[i].toLocaleString('fr-BE')} %`),values:it.values}],{x:it.x,y:it.y,w:it.w,h:it.h,holeSize:55,chartColors:it.colors,showLegend:true,legendPos:'r',legendFontSize:9,legendColor:DKC.ink2,legendFontFace:DK_BODY,showTitle:false,showPercent:false,showValue:false,showLabel:false,dataBorder:{pt:2,color:DKC.surf}});
+        else if(it.type==='evo'){
+          const png=await dkSvgPng(dkChartSvg(it),Math.round(it.w*PX),Math.round(it.h*PX));
+          if(png)sl.addImage({data:png,x:it.x,y:it.y,w:it.w,h:it.h});
+          else sl.addChart([{type:pres.charts.BAR,data:[{name:'Impressions',labels:it.labels.map((l,i)=>`${l} · ${pctFmt(it.rates[i])}`),values:it.impressions}],options:{chartColors:[DKC.orange],barGapWidthPct:90}},{type:pres.charts.LINE,data:[{name:'Interactions',labels:it.labels.map((l,i)=>`${l} · ${pctFmt(it.rates[i])}`),values:it.interactions}],options:{chartColors:[DKC.lime],lineSize:3,lineDataSymbolSize:9,secondaryValAxis:true,secondaryCatAxis:true}}],{x:it.x,y:it.y,w:it.w,h:it.h,showLegend:true,legendPos:'b',legendFontSize:10,valAxes:[{showValAxisTitle:false,valAxisLabelColor:DKC.orange,valAxisLabelFormatCode:'#,##0',valGridLine:{color:DKC.line,style:'dash',size:0.75}},{showValAxisTitle:false,valAxisLabelColor:DKC.limeDark,valGridLine:{style:'none'}}],catAxes:[{catAxisLabelColor:DKC.ink2,catAxisLabelFontSize:10},{catAxisHidden:true}]});
+        }
       }
     }
   }

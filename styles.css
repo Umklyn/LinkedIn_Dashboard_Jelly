@@ -270,7 +270,7 @@ tr.cur td{background:var(--peri-soft)}
 .deck-btns{display:flex;gap:10px;flex-wrap:wrap}
 .deck-slide{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:22px;align-items:start}
 .deck-prev{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fdfae8}
-.dk-slide{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;font-family:Arial,Helvetica,sans-serif}
+.dk-slide{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;font-family:Montserrat,'Segoe UI',Arial,sans-serif}
 .dk-slide *{box-sizing:border-box}
 .dk-slide table{margin:0}
 .deck-fields{display:grid;gap:12px}
