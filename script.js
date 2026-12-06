@@ -555,7 +555,10 @@ try{firebase.auth().onAuthStateChanged(u=>{isAdmin=!!u;updateLoginBtn();render()
     if((!cdata||!cdata.items||!Object.keys(cdata.items).length)&&Object.keys(cal).length)await db.doc('cal/plan').set({items:cal}).catch(()=>{});
   }catch(e){}
   db.doc('cal/plan').onSnapshot(sn=>{const d=sn.data&&sn.data();
-    if(d&&d.deck&&JSON.stringify(d.deck)!==JSON.stringify(deckNotes)){deckNotes=d.deck;try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(_){}if(tab==='deck'&&view!=='cal'&&!/TEXTAREA/.test(document.activeElement?.tagName||''))render();}
+    let deckChanged=false;
+    if(d&&d.deck&&JSON.stringify(d.deck)!==JSON.stringify(deckNotes)){deckNotes=d.deck;try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(_){}deckChanged=true;}
+    if(d&&d.deckImgs&&JSON.stringify(d.deckImgs)!==JSON.stringify(deckImgs)){deckImgs=d.deckImgs;try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(_){}deckChanged=true;}
+    if(deckChanged&&tab==='deck'&&view!=='cal'&&!/TEXTAREA/.test(document.activeElement?.tagName||''))render();
    if(d&&d.items){cal=d.items;try{localStorage.setItem('li-cal',JSON.stringify(cal));}catch(_){}if(view==='cal'&&!/INPUT|SELECT/.test(document.activeElement?.tagName||''))renderCal();}},()=>{});
   db.collection('posts').onSnapshot(snap=>{
     posts=snap.docs.map(d=>d.data()).filter(Boolean).map(d=>JSON.parse(JSON.stringify(d))).map(d=>({...d,demographics:fromFsDemo(d.demographics)}));
