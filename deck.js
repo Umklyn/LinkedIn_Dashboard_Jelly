@@ -35,7 +35,7 @@ function deckPosts(){
   return deckSnap.posts.map(p=>({...p,snapTitle:p.title,demographics:fromFsDemo(p.demographics)})).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
 }
 const dkSigRow=(p,t)=>[p.id,p.date,p.impressions,p.reached,p.engagements,p.reactions,p.comments,p.reposts,p.profileViews,p.followers,p.networkPct??null,t];
-function deckStale(){return JSON.stringify(sorted().map(p=>dkSigRow(p,titleOf(p))))!==JSON.stringify(((deckSnap&&deckSnap.posts)||[]).map(p=>dkSigRow(p,p.title)))||((liNetwork&&liNetwork.followers)||null)!==((deckSnap&&deckSnap.network&&deckSnap.network.followers)||null);}
+function deckStale(){return JSON.stringify(sorted().map(p=>dkSigRow(p,titleOf(p))))!==JSON.stringify(((deckSnap&&deckSnap.posts)||[]).map(p=>dkSigRow(p,p.title)))||JSON.stringify([liNetwork&&liNetwork.followers,liNetwork&&liNetwork.profileViews].map(v=>v||null))!==JSON.stringify([deckSnap&&deckSnap.network&&deckSnap.network.followers,deckSnap&&deckSnap.network&&deckSnap.network.profileViews].map(v=>v||null));}
 function saveDeckImgs(){try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(e){}dkWrite('deckImgs',deckImgs);}
 
 const DKC={brand:'5C0530',orange:'FF3D00',peri:'7280F0',lime:'B9E27A',pink:'F9C0E6',bg:'FDFAE8',surf:'FFFEF6',surf2:'F3EED6',line:'E9E2C6',ink2:'6B5360',ink3:'9A8A90',good:'2E7D4F',bad:'D23A0E',periSoft:'E3E6FC',limeDark:'7BAF3A',white:'FFFFFF'};
@@ -90,7 +90,7 @@ function deckDefaults(s){
     'obj-eyebrow':'Bilan de stage · Publicis Groupe Belgium','vis-eyebrow':'Visibilité','mois-eyebrow':'Évolution','posts-eyebrow':'Hebdomadaire',
     'top-eyebrow':'Classement','aud-eyebrow':'Audience','retours-eyebrow':'Retours','concl-eyebrow':'Pour finir',
     'vis-note-title':'Ce que j’en retiens','mois-note-title':'Lecture','top-chart-title':'Impressions par post','top-note-title':'Ce qui ressort',
-    'cover-network':'','cover-network-label':'',
+    'cover-network':'','cover-network-label':'','cover-views':'','cover-views-label':'',
     'cover-title':'Bilan LinkedIn de mon stage',
     'cover-sub':'Jelisa Harris · Publicis Groupe Belgium',
     'cover-meta':n?`${n} publications · du ${dateFr(s[0].date,{day:'numeric',month:'long'})} au ${dateFr(s[n-1].date)}`:'',
@@ -178,8 +178,10 @@ function deckSpecs(s){
   {
     const net=(deckSnap&&deckSnap.network)||liNetwork,manual=T('cover-network');
     const netCard=manual?[manual,T('cover-network-label')||'Personnes dans mon réseau']:net&&net.followers?[fmt(net.followers),T('cover-network-label')||'Mon réseau (abonnés)']:[String(n),n>1?'Publications':'Publication'];
-    const kc=[netCard],kw=3.1;
-    add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte'),F('cover-network','Taille du réseau : nombre à afficher (laisse vide pour reprendre LinkedIn)',1),F('cover-network-label','Libellé de la carte réseau (vide = « Mon réseau (abonnés) »)',1)],[
+    const viewsManual=T('cover-views'),viewsLive=net&&net.profileViews;
+    const viewsCard=viewsManual?[viewsManual,T('cover-views-label')||'Vues du profil (90 jours)']:viewsLive?[fmt(viewsLive),T('cover-views-label')||'Vues du profil (90 jours)']:null;
+    const kc=[netCard,viewsCard].filter(Boolean),kw=Math.min(3.4,(7.3-(kc.length-1)*0.12)/kc.length);
+    add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte'),F('cover-network','Taille du réseau : nombre à afficher (laisse vide pour reprendre LinkedIn)',1),F('cover-network-label','Libellé de la carte réseau (vide = « Mon réseau (abonnés) »)',1),F('cover-views','Vues du profil : nombre à afficher (laisse vide pour reprendre LinkedIn)',1),F('cover-views-label','Libellé de la carte vues du profil (vide = « Vues du profil (90 jours) »)',1)],[
       G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
       G('lion','Tête de lion',{k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'}),
       G('sticker','Sticker « Liberté »',{k:'img',src:'Publicis-tags/image 3.png',x:9.1,y:5.15,w:3.5,h:1.25,fit:'contain'}),
