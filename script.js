@@ -86,7 +86,6 @@ async function importFiles(files){
       const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:null});
       const p=parseRows(rows);
-      if(pendingRow){p.origDate=p.date;p.date=pendingRow;}
       const old=posts.find(x=>x.id===p.id);
       if(old){p.notes=old.notes;p.next=old.next;}
       p.importedAt=new Date().toISOString();
