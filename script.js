@@ -37,7 +37,8 @@ function embedUrl(u){u=String(u||'');const src=/src=["']([^"']+)["']/.exec(u);if
   const t=m[1].toLowerCase()==='ugcpost'?'ugcPost':m[1].toLowerCase();return `https://www.linkedin.com/embed/feed/update/urn:li:${t}:${m[2]}`;}
 function cleanUrl(u){u=String(u||'').trim();const src=/src=["']([^"']+)["']/.exec(u);return src?src[1]:u;}
 function tueOf(iso){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+5)%7));return d.toISOString().slice(0,10);}
-function titleOf(p){const t=(typeof cal!=='undefined'&&cal[tueOf(p.date)]||{}).topic;return t&&t.trim()?t.trim():(demoPosts&&p.topic)?p.topic:'Post du '+dateFr(p.date,{day:'numeric',month:'long'});}
+function calDay(p){return p.calDate||tueOf(p.date);} // ligne du calendrier du post (le mardi planifié), indépendante de sa vraie date de publication
+function titleOf(p){const t=(typeof cal!=='undefined'&&cal[calDay(p)]||{}).topic;return t&&t.trim()?t.trim():(demoPosts&&p.topic)?p.topic:'Post du '+dateFr(p.date,{day:'numeric',month:'long'});}
 function niceMax(v){if(v<=0)return 1;const m=Math.pow(10,Math.floor(Math.log10(v)));const f=v/m;const s=f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10;return s*m;}
 
 /* ---------- parse LinkedIn export ---------- */
@@ -86,8 +87,9 @@ async function importFiles(files){
       const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:null});
       const p=parseRows(rows);
+      if(pendingRow)p.calDate=pendingRow;
       const old=posts.find(x=>x.id===p.id);
-      if(old){p.notes=old.notes;p.next=old.next;if(old.networkPct!=null){p.networkPct=old.networkPct;p.networkInPct=old.networkInPct;}}
+      if(old){p.notes=old.notes;p.next=old.next;if(old.calDate&&!p.calDate)p.calDate=old.calDate;if(old.networkPct!=null){p.networkPct=old.networkPct;p.networkInPct=old.networkInPct;}}
       p.importedAt=new Date().toISOString();
       const dbErr=await save(p);ok++;current=p.id;
       if(dbErr){st.className='status edit-only err';st.textContent=`« ${f.name} » sauvegardé sur cet appareil seulement — pas synchronisé en ligne (${dbErr}).`;}
@@ -197,13 +199,13 @@ function renderCal(){
   const now=new Date();now.setHours(12,0,0,0);const today=now.toISOString().slice(0,10);
   const lastTue=tuesdays().filter(d=>d<=today).pop();
   const hasContent=d=>{const it=cal[d];return it&&(it.topic||it.draft||(it.status&&it.status!=='idee'));};
-  const days=tuesdays().filter(d=>d>='2026-09-22').filter(d=>d>=today||d===lastTue||hasContent(d)||all().some(x=>isoWeek(x.date)===isoWeek(d)));const nextD=days.find(d=>d>=today);
+  const days=tuesdays().filter(d=>d>='2026-09-22').filter(d=>d>=today||d===lastTue||hasContent(d)||all().some(x=>calDay(x)===d));const nextD=days.find(d=>d>=today);
   let html='<div class="cal">',month='';
   days.forEach(d=>{
     const m=dateFr(d,{month:'long',year:'numeric'});
     if(m!==month){html+=`<div class="cal-m">${m}</div>`;month=m;}
     const it=cal[d]||{};const wk=isoWeek(d);
-    const pub=all().find(x=>isoWeek(x.date)===wk&&x.date.slice(0,4)===d.slice(0,4));
+    const pub=all().find(x=>calDay(x)===d);
     const st=pub?'pub':(it.status||'idee');
     const topic=it.topic||'';
     const dayNum=new Date(d+'T12:00:00').getDate();
@@ -242,7 +244,7 @@ function renderCal(){
   const lo=$('#cal-logout');if(lo)lo.addEventListener('click',()=>{firebase.auth().signOut();renderCal();});
   $('#main').querySelectorAll('.cal-r [data-f]').forEach(el=>el.addEventListener('change',()=>{
     const d=el.closest('.cal-r').dataset.d;cal[d]=cal[d]||{};cal[d][el.dataset.f]=el.value;saveCal();
-    if(el.dataset.f==='topic'){const pb=all().find(x=>isoWeek(x.date)===isoWeek(d));if(pb){pb.topic=el.value;save(pb);}}
+    if(el.dataset.f==='topic'){const pb=all().find(x=>calDay(x)===d);if(pb){pb.topic=el.value;save(pb);}}
     if(el.dataset.f==='status')el.className='st st-'+el.value;}));
   $('#calmore').addEventListener('click',()=>{calMore+=4;renderCal();});
   $('#main').querySelectorAll('[data-link]').forEach(b=>b.addEventListener('click',()=>{openLink=openLink===b.dataset.link?null:b.dataset.link;renderCal();const t=openLink&&$('#link-'+openLink);if(t){t.focus();t.select();}}));
