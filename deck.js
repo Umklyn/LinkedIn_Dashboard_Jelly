@@ -43,31 +43,39 @@ function deckDefaults(s){
   const tot=deckTotals(s),n=s.length,best=[...s].sort((a,b)=>b.impressions-a.impressions),top=best[0];
   const aud=deckAudCum(s,tot);
   const sect=(aud['Secteur']||[]).slice(0,2).map(x=>frInd(x[0])).join(' et ');
-  const loc=(aud['Localisation']||[])[0];
+  const loc=(aud['Localisation']||[])[0],comp=(aud['Entreprise']||[])[0];
+  const share=l=>{const t=(l||[]).slice(0,5).reduce((a,x)=>a+x[1],0)||1;return Math.round(l[0][1]/t*1000)/10;}; // même base que les graphiques (top 5 = 100 %)
+  const months=monthlyGroups(s),bestMonth=[...months].sort((a,b)=>b.impressions-a.impressions)[0];
+  const topRate=[...s].filter(x=>x.impressions>=300).sort((a,b)=>rate(b)-rate(a))[0];
+  const perPost=n?Math.round(tot.impressions/n):0;
   return {
-    'obj-title':'Partager mon stage chez Publicis Groupe Belgium pour donner envie aux futurs talents',
-    'obj-1':'**Visibilité** : faire connaître le quotidien de l’agence auprès des étudiants et des jeunes professionnels',
-    'obj-2':'**Authenticité** : des posts réguliers et sincères sur mon profil LinkedIn',
-    'obj-3':'**Réseau** : étudiants, recruteurs et professionnels du marketing digital',
-    'vis-title':'Une visibilité forte et continue sur LinkedIn',
-    'vis-intro':`Les résultats montrent une belle portée avec un total de **${fmt(tot.impressions)} impressions**, dont **${fmt(tot.reached)} personnes touchées** durant ces ${n} semaines de posts.`,
+    'obj-title':'Raconter mon quotidien chez Publicis pour donner envie aux futurs talents',
+    'obj-1':'**Visibilité** : montrer à quoi ressemble vraiment une semaine en agence (spoiler : il y a du chocolat chaud ☕)',
+    'obj-2':'**Authenticité** : des posts sincères, avec mes mots, sans langue de bois',
+    'obj-3':'**Réseau** : étudiants, reconvertis, juniors et pros du digital, ceux que j’aurais aimé croiser avant d’arriver 🦁',
+    'vis-title':'Des posts qui voyagent, semaine après semaine',
+    'vis-intro':`En **${n} semaines** de posts : **${fmt(tot.impressions)} impressions**, dont **${fmt(tot.reached)} personnes touchées**. Pas mal pour une stagiaire qui a commencé par un « I’m thrilled to share… » 🦁`,
     'vis-bullets':[
-      `Les impressions montrent que mes posts ont une vraie portée${top?`, avec un pic à ${fmt(top.impressions)} impressions pour « ${dkTrunc(dkTitle(top),40)} »`:''}.`,
-      `Le volume d’interactions (${fmt(tot.engagements)}) confirme l’intérêt de la communauté.`,
-      'Ces résultats renforcent la visibilité et l’attractivité de Publicis Groupe Belgium auprès des étudiants, à travers un témoignage perçu comme authentique et sincère.'].join('\n'),
+      `Ça voyage bien${top?` : record à ${fmt(top.impressions)} impressions pour « ${dkTrunc(dkTitle(top),40)} »`:''}.`,
+      `${fmt(tot.engagements)} interactions : les gens ne font pas que passer, ils réagissent et ils m’écrivent.`,
+      'Un témoignage de stagiaire, sincère et sans filtre, qui montre la vraie vie chez Publicis Groupe Belgium.'].join('\n'),
     'mois-title':'Mois par mois',
-    'mois-text':'',
+    'mois-text':bestMonth?`**${bestMonth.label}** est le mois fort avec ${fmt(bestMonth.impressions)} impressions. Ensuite, c’est la régularité qui fait le job : environ ${fmt(perPost)} impressions par post et ${pctFmt(rate(tot))} d’engagement.`:'',
     'posts-title':'Tous les posts, semaine par semaine',
-    'posts-text':top?`« ${dkTrunc(dkTitle(top),50)} » arrive en tête avec ${fmt(top.impressions)} impressions et ${fmt(top.engagements)} interactions.`:'',
-    'top-title':'5 meilleurs posts',
-    'top-text':'Ces performances démontrent que les contenus authentiques et personnels renforcent à la fois la visibilité et l’attractivité de Publicis auprès d’une cible étudiante et jeune professionnelle.',
-    'aud-title':'Une audience alignée avec la cible',
-    'aud-text':`Ces données montrent que mes publications touchent une cible pertinente pour le recrutement de stagiaires et de jeunes talents.${sect?` Les secteurs les plus représentés (${sect}) correspondent aux domaines d’activité de l’agence.`:''}${loc?` La région la plus représentée : ${frLoc(loc[0])}.`:''}`,
+    'posts-text':top?`« ${dkTrunc(dkTitle(top),50)} » est en tête avec ${fmt(top.impressions)} impressions.${topRate&&topRate!==top?` Le plus engageant : « ${dkTrunc(dkTitle(topRate),40)} » (${pctFmt(rate(topRate))}).`:''}`:'',
+    'top-title':'Mes 5 meilleurs posts',
+    'top-text':'Ce qui marche le mieux : mon histoire, mes coulisses, ma vraie voix. Pas de jargon, juste du vécu. C’est ce qui donne envie de nous rejoindre.',
+    'aud-title':'Une audience qui colle à la cible',
+    'aud-text':`Un bon mix de profils marketing et digital${sect?` (${sect} en tête côté secteurs)`:''}${loc?`, très ancré en ${frLoc(loc[0])}`:''}.${comp&&share(aud['Entreprise'])>=50?` Beaucoup de collègues me lisent (${share(aud['Entreprise']).toLocaleString('fr-BE')} % des entreprises du top 5) : la prochaine étape, c’est d’aller chercher encore plus d’étudiants.`:''}`,
     'retours-title':'Des retours directs',
-    'retours-text':'Mes publications ont suscité des échanges spontanés avec des personnes curieuses d’en savoir plus sur l’agence.',
+    'retours-text':'Ce que je préfère : quand quelqu’un m’écrit après un post. Quelques messages et commentaires reçus 👇',
     'concl-title':'Conclusion',
-    'concl-bullets':[`Objectif de visibilité atteint avec plus de ${fmt(tot.impressions)} impressions.`,`${fmt(tot.engagements)} interactions et ${fmt(tot.followers)} nouveaux abonnés.`,'Un vrai lien créé avec la communauté étudiante et professionnelle.'].join('\n'),
-    'concl-quote':'Ces publications ont non seulement donné de la visibilité à l’agence, mais ont aussi renforcé sa crédibilité et ses valeurs.'
+    'concl-bullets':[
+      `Objectif visibilité atteint : ${fmt(tot.impressions)} impressions en ${n} semaines.`,
+      `${fmt(tot.engagements)} interactions et ${fmt(tot.followers)} nouveaux abonnés : la communauté répond présent.`,
+      'Mes meilleurs posts sont ceux où je raconte vraiment mon quotidien. C’est la ligne à garder.',
+      'Prochaine étape : parler GEO et IA, et aller chercher les étudiants 🦁'].join('\n'),
+    'concl-quote':'Ces posts n’ont pas seulement donné de la visibilité à l’agence : ils montrent qui on est, accueillants, curieux et pas du tout ennuyeux.'
   };
 }
 
