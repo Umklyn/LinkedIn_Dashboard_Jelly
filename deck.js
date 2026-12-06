@@ -125,7 +125,7 @@ function deckSpecs(s){
     {k:'text',x:x+0.18,y:y+0.1,w:w-0.36,h:0.3,text:label,s:10,c:lead?DKC.pink:DKC.ink2,va:'top'},
     {k:'text',x:x+0.18,y:y+0.38,w:w-0.36,h:h-0.5,text:val,s:28,b:true,f:'h',c:lead?DKC.bg:DKC.brand,va:'middle'}];
   // cadre commun : barre bordeaux + logo, surtitre orange, titre avec filet orange
-  const frame=(eyebrow,title,big)=>{
+  const frame=(eyebrow,title,big,tw)=>{
     const h=big?1.2:0.66,sz=big?30:(title.length>46?24:28);
     return [
       {k:'rect',x:0,y:0,w:DK_W,h:0.62,fill:DKC.brand},
@@ -134,25 +134,36 @@ function deckSpecs(s){
       {k:'text',x:7.6,y:0.1,w:5.13,h:0.42,text:period,s:10,c:DKC.pink,al:'right',va:'middle'},
       {k:'text',x:0.88,y:0.82,w:9,h:0.26,text:String(eyebrow).toUpperCase(),s:10,b:true,c:DKC.orange,sp:2,va:'middle'},
       {k:'rect',x:X0,y:1.1,w:0.08,h,fill:DKC.orange},
-      {k:'text',x:0.88,y:1.08,w:11.85,h:h+0.04,text:title,s:sz,b:true,f:'h',c:DKC.brand,va:'middle'}];
+      {k:'text',x:0.88,y:1.08,w:tw||11.85,h:h+0.04,text:title,s:sz,b:true,f:'h',c:DKC.brand,va:'middle'}];
   };
   const add=(id,title,fields,items,bg,noFooter)=>specs.push({id,title,fields,items:items.flat(Infinity).filter(Boolean),bg:bg||DKC.bg,noFooter});
 
-  /* 0 · couverture */
-  add('cover','Couverture',[F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte')],[
-    card(0.9,0.9,0.95,1.1,{fill:DKC.bg,line:DKC.bg}),{k:'img',src:'publicis-seal.png',x:1.05,y:1.0,w:0.65,h:0.9,fit:'contain'},
-    {k:'text',x:0.9,y:2.95,w:8,h:0.3,text:'BILAN LINKEDIN',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
-    {k:'rect',x:0.9,y:3.4,w:0.1,h:1.55,fill:DKC.orange},
-    {k:'text',x:1.25,y:3.35,w:11.2,h:1.65,text:T('cover-title'),s:46,b:true,f:'h',c:DKC.bg,va:'middle'},
-    txt({x:1.25,y:5.2,w:11,h:0.45,text:T('cover-sub'),s:18,c:DKC.pink,va:'middle'}),
-    txt({x:1.25,y:5.75,w:11,h:0.4,text:T('cover-meta'),s:12,c:'E9DCE2',va:'middle'})],DKC.brand,true);
+  /* 0 · couverture : titre et chiffres clés à gauche, panneau crème avec les visuels Publicis à droite */
+  {
+    const kc=[[fmt(tot.impressions),'Impressions'],[fmt(tot.reached),'Personnes touchées'],[pctFmt(rate(tot)),'Engagement moyen'],[String(n),n>1?'Publications':'Publication']];
+    const kw=(7.3-3*0.12)/4;
+    add('cover','Couverture',[F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte')],[
+      {k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg},
+      {k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'},
+      {k:'img',src:'Publicis-tags/image 3.png',x:9.1,y:5.15,w:3.5,h:1.25,fit:'contain'},
+      {k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'},
+      {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'BILAN LINKEDIN',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+      {k:'rect',x:0.9,y:2.9,w:0.1,h:1.6,fill:DKC.orange},
+      {k:'text',x:1.25,y:2.85,w:7.0,h:1.7,text:T('cover-title'),s:42,b:true,f:'h',c:DKC.bg,va:'middle'},
+      txt({x:1.25,y:4.7,w:7.0,h:0.4,text:T('cover-sub'),s:17,c:DKC.pink,va:'middle'}),
+      txt({x:1.25,y:5.1,w:7.0,h:0.35,text:T('cover-meta'),s:11.5,c:'E9DCE2',va:'middle'}),
+      kc.map(([v,l],i)=>{const x=0.9+i*(kw+0.12);return [card(x,5.8,kw,1.05,{fill:'741B47',line:'8E3560'}),
+        {k:'text',x:x+0.15,y:5.88,w:kw-0.3,h:0.28,text:l,s:9.5,c:DKC.pink,va:'middle'},
+        {k:'text',x:x+0.15,y:6.15,w:kw-0.3,h:0.6,text:v,s:24,b:true,f:'h',c:DKC.bg,va:'middle'}];})],DKC.brand,true);
+  }
 
   /* 1 · objectif */
   {
     const parts=['obj-1','obj-2','obj-3'].map(k=>{const t=T(k).replace(/\*\*/g,'');const i=t.indexOf(' : ');return i>0?[t.slice(0,i),t.slice(i+3)]:['',t];});
     const w=(FW-0.28)/3;
     add('obj','Objectif',[F('obj-title','Titre (objectif de la présentation)',3),F('obj-1','Point 1 : « Titre : texte »'),F('obj-2','Point 2'),F('obj-3','Point 3')],[
-      frame('Bilan de stage · Publicis Groupe Belgium',T('obj-title'),true),
+      frame('Bilan de stage · Publicis Groupe Belgium',T('obj-title'),true,10.2),
+      {k:'img',src:'Publicis-tags/image 4.png',x:11.2,y:0.8,w:1.5,h:1.85,fit:'contain'},
       parts.map(([hd,body],i)=>{const x=X0+i*(w+0.14);return [card(x,3.0,w,2.9),
         {k:'text',x:x+0.25,y:3.15,w:1,h:0.6,text:'0'+(i+1),s:30,b:true,f:'h',c:DKC.orange,va:'middle'},
         {k:'text',x:x+0.25,y:3.85,w:w-0.5,h:0.5,text:hd,s:20,b:true,f:'h',c:DKC.brand,va:'middle'},
@@ -249,16 +260,20 @@ function deckSpecs(s){
     kpi(X0+7.84,1.95,FW-7.84,1.1,'Impressions',fmt(tot.impressions),true),
     kpi(X0+7.84,3.15,FW-7.84,1.1,'Interactions',fmt(tot.engagements),false),
     kpi(X0+7.84,4.35,FW-7.84,1.15,'Abonnés gagnés',fmt(tot.followers),false),
-    T('concl-quote')?[card(X0,5.7,FW,1.15),{k:'rect',x:X0,y:5.7,w:0.08,h:1.15,fill:DKC.orange},...txt({x:X0+0.35,y:5.75,w:FW-0.7,h:1.05,text:T('concl-quote'),s:14,i:true,c:DKC.brand,f:'h',va:'middle'})]:[]]);
+    T('concl-quote')?[card(X0,5.7,FW,1.15),{k:'rect',x:X0,y:5.7,w:0.08,h:1.15,fill:DKC.orange},...txt({x:X0+0.35,y:5.75,w:FW-1.9,h:1.05,text:T('concl-quote'),s:14,i:true,c:DKC.brand,f:'h',va:'middle'}),{k:'img',src:'Publicis-tags/image 15.png',x:X0+FW-1.3,y:5.78,w:1.0,h:1.07,fit:'contain'}]:[]]);
 
-  /* 9 · remerciements */
+  /* 9 · remerciements : même composition que la couverture */
   add('thanks','Remerciements',[F('thanks-title','Titre',1),F('thanks-text','Message',3),F('thanks-contact','Contact')],[
-    card(0.9,0.9,0.95,1.1,{fill:DKC.bg,line:DKC.bg}),{k:'img',src:'publicis-seal.png',x:1.05,y:1.0,w:0.65,h:0.9,fit:'contain'},
-    {k:'text',x:0.9,y:2.95,w:8,h:0.3,text:'PUBLICIS GROUPE BELGIUM',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
-    {k:'rect',x:0.9,y:3.4,w:0.1,h:1.3,fill:DKC.orange},
-    {k:'text',x:1.25,y:3.35,w:11.2,h:1.4,text:T('thanks-title'),s:60,b:true,f:'h',c:DKC.bg,va:'middle'},
-    txt({x:1.25,y:5.0,w:9.5,h:0.9,text:T('thanks-text'),s:16,c:DKC.pink,va:'top'}),
-    txt({x:1.25,y:6.05,w:11,h:0.4,text:T('thanks-contact'),s:12,c:'E9DCE2',va:'middle'})],DKC.brand,true);
+    {k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg},
+    {k:'img',src:'Publicis-tags/image 15.png',x:9.35,y:0.9,w:3.0,h:3.2,fit:'contain'},
+    {k:'img',src:'Publicis-tags/image 8.png',x:9.35,y:4.35,w:3.0,h:2.25,fit:'contain'},
+    {k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'},
+    {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'POUR FINIR',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+    {k:'rect',x:0.9,y:2.9,w:0.1,h:1.3,fill:DKC.orange},
+    {k:'text',x:1.25,y:2.85,w:7.0,h:1.4,text:T('thanks-title'),s:58,b:true,f:'h',c:DKC.bg,va:'middle'},
+    txt({x:1.25,y:4.55,w:6.9,h:1.15,text:T('thanks-text'),s:15,c:DKC.pink,va:'top'}),
+    {k:'rect',x:1.25,y:5.95,w:1.2,h:0.03,fill:DKC.orange},
+    txt({x:1.25,y:6.1,w:6.9,h:0.4,text:T('thanks-contact'),s:12,c:'E9DCE2',va:'middle'})],DKC.brand,true);
 
   // pied de page commun : source + numéro
   specs.forEach((sp,i)=>{if(sp.noFooter)return;sp.items.push(

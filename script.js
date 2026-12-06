@@ -559,6 +559,8 @@ try{firebase.auth().onAuthStateChanged(u=>{isAdmin=!!u;updateLoginBtn();render()
     if(d&&d.deck&&JSON.stringify(d.deck)!==JSON.stringify(deckNotes)){deckNotes=d.deck;try{localStorage.setItem('li-deck',JSON.stringify(deckNotes));}catch(_){}deckChanged=true;}
     if(d&&d.deckImgs&&JSON.stringify(d.deckImgs)!==JSON.stringify(deckImgs)){deckImgs=d.deckImgs;try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(_){}deckChanged=true;}
     if(d&&d.deckSnap&&JSON.stringify(d.deckSnap)!==JSON.stringify(deckSnap)){deckSnap=d.deckSnap;try{localStorage.setItem('li-deck-snap',JSON.stringify(deckSnap));}catch(_){}deckChanged=true;}
+    // la base en ligne fait foi : si la photo a été supprimée là-bas, on la retire aussi ici
+    else if(d&&!d.deckSnap&&deckSnap&&!sn.metadata.hasPendingWrites&&!sn.metadata.fromCache){deckSnap=null;try{localStorage.removeItem('li-deck-snap');}catch(_){}deckChanged=true;}
     if(deckChanged&&tab==='deck'&&view!=='cal'&&!/TEXTAREA/.test(document.activeElement?.tagName||''))render();
    if(d&&d.items){cal=d.items;try{localStorage.setItem('li-cal',JSON.stringify(cal));}catch(_){}if(view==='cal'&&!/INPUT|SELECT/.test(document.activeElement?.tagName||''))renderCal();}},()=>{});
   db.collection('posts').onSnapshot(snap=>{
