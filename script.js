@@ -88,8 +88,9 @@ async function importFiles(files){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:null});
       const p=parseRows(rows);
       if(pendingRow)p.calDate=pendingRow;
+      p.origDate=p.date;
       const old=posts.find(x=>x.id===p.id);
-      if(old){p.notes=old.notes;p.next=old.next;if(old.calDate&&!p.calDate)p.calDate=old.calDate;if(old.networkPct!=null){p.networkPct=old.networkPct;p.networkInPct=old.networkInPct;}}
+      if(old){p.notes=old.notes;p.next=old.next;if(old.calDate&&!p.calDate)p.calDate=old.calDate;if(old.dateManual){p.date=old.date;p.dateManual=true;}if(old.networkPct!=null){p.networkPct=old.networkPct;p.networkInPct=old.networkInPct;}}
       p.importedAt=new Date().toISOString();
       const dbErr=await save(p);ok++;current=p.id;
       if(dbErr){st.className='status edit-only err';st.textContent=`« ${f.name} » sauvegardé sur cet appareil seulement — pas synchronisé en ligne (${dbErr}).`;}
@@ -226,7 +227,7 @@ function renderCal(){
         :`<span class="st st-${st}">${(STATUS.find(([k])=>k===st)||[])[1]||''}</span>`}
       ${isAdmin?`<button type="button" class="dbtn ${it.draft?'has':''}" data-draft="${d}" aria-expanded="${openDraft===d}">${it.draft?'Draft ✓':'+ Draft'}</button>`
         :(it.draft?`<button type="button" class="dbtn has" data-draft="${d}" aria-expanded="${openDraft===d}">Draft ✓</button>`:'')}
-      <div class="cal-res">${pub?`<button type="button" data-open="${pub.id}">${fmt(pub.impressions)} impressions ›</button>${isAdmin?`<br><label class="upd" for="file" data-row="${d}">Mettre à jour les stats</label>`:''}`:(isAdmin?`<label class="ibtn" for="file" data-row="${d}">Importer le fichier Excel</label>`:'')}</div>
+      <div class="cal-res">${pub?`<button type="button" data-open="${pub.id}">${fmt(pub.impressions)} impressions ›</button>${isAdmin?`<br><label class="upd" for="file" data-row="${d}">Mettre à jour les stats</label><br><input type="date" class="pdate" data-pdate="${pub.id}" value="${pub.date}" title="Date de publication — appliquée partout dans le bilan" aria-label="Date de publication du post">${pub.dateManual&&pub.origDate?`<button type="button" class="pdate-reset" data-pdate-reset="${pub.id}" title="Revenir à la date LinkedIn (${dateFr(pub.origDate,{day:'numeric',month:'long'})})" aria-label="Revenir à la date LinkedIn">↺</button>`:''}`:''}`:(isAdmin?`<label class="ibtn" for="file" data-row="${d}">Importer le fichier Excel</label>`:'')}</div>
     </div>`;
     if(openLink===d&&isAdmin){html+=`<div class="cal-draft" style="padding:14px 20px"><div class="link-row"><input type="text" id="link-${d}" data-linktext="${d}" value="${esc(it.link||'')}" placeholder="https://www.linkedin.com/posts/…" aria-label="Lien LinkedIn du ${dateFr(d)}"><button type="button" class="pbtn solid" data-link-save="${d}">Enregistrer</button><button type="button" class="pbtn" data-link-close="${d}">Fermer</button></div></div>`;}
     if(openDraft===d){const ed=isAdmin&&(editDraft===d||!it.draft);const pen='<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
@@ -247,6 +248,14 @@ function renderCal(){
     const d=el.closest('.cal-r').dataset.d;cal[d]=cal[d]||{};cal[d][el.dataset.f]=el.value;saveCal();
     if(el.dataset.f==='topic'){const pb=all().find(x=>calDay(x)===d);if(pb){pb.topic=el.value;save(pb);}}
     if(el.dataset.f==='status')el.className='st st-'+el.value;}));
+  // date de publication définie à la main : s'applique partout (bilan, évolution, sélecteur) ; la ligne du calendrier ne bouge pas
+  $('#main').querySelectorAll('[data-pdate]').forEach(el=>el.addEventListener('change',async()=>{
+    const p=all().find(x=>x.id===el.dataset.pdate);if(!p||!el.value||el.value===p.date)return;
+    p.calDate=calDay(p);if(!p.origDate)p.origDate=p.date;
+    p.date=el.value;p.dateManual=p.date!==p.origDate;await save(p);render();}));
+  $('#main').querySelectorAll('[data-pdate-reset]').forEach(b=>b.addEventListener('click',async()=>{
+    const p=all().find(x=>x.id===b.dataset.pdateReset);if(!p||!p.origDate)return;
+    p.calDate=calDay(p);p.date=p.origDate;p.dateManual=false;await save(p);render();}));
   $('#calmore').addEventListener('click',()=>{calMore+=4;renderCal();});
   $('#main').querySelectorAll('[data-link]').forEach(b=>b.addEventListener('click',()=>{openLink=openLink===b.dataset.link?null:b.dataset.link;renderCal();const t=openLink&&$('#link-'+openLink);if(t){t.focus();t.select();}}));
   const saveLink=d=>{const v=cleanUrl($('#link-'+d).value);cal[d]=cal[d]||{};cal[d].link=v;saveCal();openLink=null;renderCal();};

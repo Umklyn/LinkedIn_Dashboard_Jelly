@@ -262,3 +262,6 @@ tr.cur td{background:var(--peri-soft)}
 .cal-h h1{margin-top:4px}
 .cal-h p{padding-left:26px}
 .dbtn[aria-expanded="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+
+.pdate{font:12px var(--font-body);color:var(--ink-2);background:transparent;border:1px solid var(--line);border-radius:4px;padding:2px 4px;margin-top:4px}
+.pdate-reset{border:0;background:none;color:var(--brand);cursor:pointer;font-size:14px;margin-left:4px}

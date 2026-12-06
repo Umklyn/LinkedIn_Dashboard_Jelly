@@ -28,13 +28,14 @@ if(!dry){admin.initializeApp({credential:admin.credential.cert(require(keyPath))
       const p=parseRows(rows);
       if(!p.date||p.date<startDate){skipped++;console.log(`- ${f} ignoré (${p.date||'sans date'} < ${startDate})`);continue;}
       p.origDate=p.date; // date réelle de publication (celle de l'export), jamais remplacée par une date du calendrier
+      // dateManual = date définie à la main dans le calendrier : on la garde au lieu de celle de l'export
       const n=net[f.replace(/\.xlsx$/i,'')];
       if(n){p.networkPct=n.out;p.networkInPct=n.in;} // networkPct = % hors réseau (champ du dashboard)
       p.importedAt=new Date().toISOString();
       if(dry){console.log(`~ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions, hors réseau ${p.networkPct??'?'} %)`);ok++;continue;}
       const ref=admin.firestore().doc('posts/'+p.id);
       const old=await ref.get();
-      if(old.exists){const o=old.data();p.notes=o.notes;p.next=o.next;if(o.calDate)p.calDate=o.calDate;if(!n&&o.networkPct!=null){p.networkPct=o.networkPct;p.networkInPct=o.networkInPct;}}
+      if(old.exists){const o=old.data();p.notes=o.notes;p.next=o.next;if(o.calDate)p.calDate=o.calDate;if(o.dateManual){p.date=o.date;p.dateManual=true;}if(!n&&o.networkPct!=null){p.networkPct=o.networkPct;p.networkInPct=o.networkInPct;}}
       await ref.set(JSON.parse(JSON.stringify({...p,demographics:toFsDemo(p.demographics)})));
       console.log(`✓ ${f} → ${p.id} (${p.date}, ${p.impressions} impressions)`);ok++;
     }catch(e){console.error(`✗ ${f} : ${e.message}`);}
