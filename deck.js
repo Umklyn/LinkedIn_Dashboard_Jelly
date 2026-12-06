@@ -82,6 +82,11 @@ function deckDefaults(s){
   const lastTwo=months.slice(-2);
   const trend=lastTwo.length===2?` ${lastTwo[0].label} et ${lastTwo[1].label} se stabilisent autour de ${fmt((lastTwo[0].impressions+lastTwo[1].impressions)/2)} impressions, avec un engagement ${rate(lastTwo[1])>=rate(lastTwo[0])?'en hausse':'en retrait'} (${pctFmt(rate(lastTwo[0]))} puis ${pctFmt(rate(lastTwo[1]))}).`:'';
   return {
+    'cover-eyebrow':'Bilan LinkedIn','cover-brand':'Publicis Groupe Belgium',
+    'thanks-eyebrow':'Pour finir','thanks-brand':'Publicis Groupe Belgium',
+    'obj-eyebrow':'Bilan de stage · Publicis Groupe Belgium','vis-eyebrow':'Visibilité','mois-eyebrow':'Évolution','posts-eyebrow':'Hebdomadaire',
+    'top-eyebrow':'Classement','aud-eyebrow':'Audience','retours-eyebrow':'Retours','concl-eyebrow':'Pour finir',
+    'vis-note-title':'Ce que j’en retiens','mois-note-title':'Lecture','top-chart-title':'Impressions par post','top-note-title':'Ce qui ressort',
     'cover-title':'Bilan LinkedIn de mon stage',
     'cover-sub':'Jelisa Harris · Publicis Groupe Belgium',
     'cover-meta':n?`${n} publications · du ${dateFr(s[0].date,{day:'numeric',month:'long'})} au ${dateFr(s[n-1].date)}`:'',
@@ -147,7 +152,7 @@ function deckSpecs(s){
         {k:'text',x:1.08,y:0.1,w:5,h:0.42,text:'BILAN LINKEDIN',s:13,b:true,f:'h',c:DKC.orange,sp:2,va:'middle'},
         {k:'text',x:7.6,y:0.1,w:5.13,h:0.42,text:period,s:10,c:DKC.pink,al:'right',va:'middle'}),
       G('titre','Titre de la diapo',
-        {k:'text',x:0.88,y:0.82,w:9,h:0.26,text:String(eyebrow).toUpperCase(),s:10,b:true,c:DKC.orange,sp:2,va:'middle'},
+        {k:'text',x:0.88,y:0.82,w:9,h:0.26,text:String(eyebrow||'').toUpperCase(),s:10,b:true,c:DKC.orange,sp:2,va:'middle'},
         {k:'rect',x:X0,y:1.1,w:0.08,h,fill:DKC.orange},
         {k:'text',x:0.88,y:1.08,w:tw||11.85,h:h+0.04,text:title,s:sz,b:true,f:'h',c:DKC.brand,va:'middle'})];
   };
@@ -169,13 +174,13 @@ function deckSpecs(s){
   {
     const kc=[[fmt(tot.impressions),'Impressions'],[fmt(tot.reached),'Personnes touchées'],[pctFmt(rate(tot)),'Engagement moyen'],[String(n),n>1?'Publications':'Publication']];
     const kw=(7.3-3*0.12)/4;
-    add('cover','Couverture',[F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte')],[
+    add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte')],[
       G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
       G('lion','Tête de lion',{k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'}),
       G('sticker','Sticker « Liberté »',{k:'img',src:'Publicis-tags/image 3.png',x:9.1,y:5.15,w:3.5,h:1.25,fit:'contain'}),
-      G('marque','Nom de l’agence',{k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'}),
+      G('marque','Nom de l’agence',{k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:T('cover-brand').toUpperCase(),s:11,b:true,c:DKC.pink,sp:3,va:'middle'}),
       G('titre','Titre',
-        {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'BILAN LINKEDIN',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+        {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:T('cover-eyebrow').toUpperCase(),s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
         {k:'rect',x:0.9,y:2.9,w:0.1,h:1.6,fill:DKC.orange},
         {k:'text',x:1.25,y:2.85,w:7.0,h:1.7,text:T('cover-title'),s:42,b:true,f:'h',c:DKC.bg,va:'middle'}),
       G('sous-titre','Sous-titre et période',
@@ -190,8 +195,8 @@ function deckSpecs(s){
   {
     const parts=['obj-1','obj-2','obj-3'].map(k=>{const t=T(k).replace(/\*\*/g,'');const i=t.indexOf(' : ');return i>0?[t.slice(0,i),t.slice(i+3)]:['',t];});
     const w=(FW-0.28)/3;
-    add('obj','Objectif',[F('obj-title','Titre (objectif de la présentation)',3),F('obj-1','Point 1 : « Titre : texte »'),F('obj-2','Point 2'),F('obj-3','Point 3')],[
-      frame('Bilan de stage · Publicis Groupe Belgium',T('obj-title'),true,10.2),
+    add('obj','Objectif',[F('obj-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('obj-title','Titre (objectif de la présentation)',3),F('obj-1','Point 1 : « Titre : texte »'),F('obj-2','Point 2'),F('obj-3','Point 3')],[
+      frame(T('obj-eyebrow'),T('obj-title'),true,10.2),
       G('sticker','Sticker Liberté-Curiosité-Créativité',{k:'img',src:'Publicis-tags/image 4.png',x:11.2,y:0.8,w:1.5,h:1.85,fit:'contain'}),
       parts.map(([hd,body],i)=>{const x=X0+i*(w+0.14);return G('carte-'+(i+1),'Point '+(i+1)+(hd?' : '+hd:''),card(x,3.0,w,2.9),
         {k:'text',x:x+0.25,y:3.15,w:1,h:0.6,text:'0'+(i+1),s:30,b:true,f:'h',c:DKC.orange,va:'middle'},
@@ -205,13 +210,13 @@ function deckSpecs(s){
     const netPct=deckNetPct(s);
     const kp=[[fmt(tot.impressions),'Impressions totales',true],[pctFmt(rate(tot)),"Taux d'engagement moyen"],[fmt(tot.profileViews),'Vues du profil totales'],[fmt(tot.followers),'Abonnés gagnés'],...(netPct!=null?[[netPct+' %','Impressions hors du réseau']]:[])];
     const kw=(FW-(kp.length-1)*0.14)/kp.length,cw=7.6;
-    add('vis','Visibilité',[F('vis-title','Titre'),F('vis-intro','Phrase d’introduction (**gras** avec deux étoiles)',3),F('vis-bullets','Ce que j’en retiens (une ligne = une puce)',6)],[
-      frame('Visibilité',T('vis-title')),
+    add('vis','Visibilité',[F('vis-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('vis-title','Titre'),F('vis-intro','Phrase d’introduction (**gras** avec deux étoiles)',3),F('vis-note-title','Titre du bloc de droite',1),F('vis-bullets','Ce que j’en retiens (une ligne = une puce)',6)],[
+      frame(T('vis-eyebrow'),T('vis-title')),
       G('intro','Phrase d’introduction',txt({x:X0,y:1.88,w:FW,h:0.72,text:T('vis-intro'),s:13,c:DKC.brand,va:'middle'})),
       kp.map(([v,l,lead],i)=>G('kpi-'+(i+1),'Chiffre clé : '+l,kpi(X0+i*(kw+0.14),2.68,kw,1.15,l,v,lead))),
       G('graphique','Graphique d’évolution mensuelle',card(X0,4.0,cw,2.85),
         {k:'chart',type:'evo',x:X0+0.15,y:4.1,w:cw-0.3,h:2.65,labels:months.map(m=>m.label),impressions:months.map(m=>m.impressions),rates:months.map(m=>rate(m)),interactions:months.map(m=>m.engagements)}),
-      G('retenir','Ce que j’en retiens',card(X0+cw+0.14,4.0,FW-cw-0.14,2.85),h2(X0+cw+0.34,4.1,3.2,'Ce que j’en retiens'),
+      G('retenir','Ce que j’en retiens',card(X0+cw+0.14,4.0,FW-cw-0.14,2.85),h2(X0+cw+0.34,4.1,3.2,T('vis-note-title')),
         txt({x:X0+cw+0.34,y:4.5,w:FW-cw-0.54,h:2.25,text:T('vis-bullets'),s:11.5,bullets:true,c:DKC.ink2,va:'top'}))]);
   }
 
@@ -221,10 +226,10 @@ function deckSpecs(s){
     const rh=0.55,th=rows.length*rh,ch=th+0.3,tw=7.6;
     const extra=[[fmt(n?tot.impressions/n:0),'Impressions par post (moyenne)'],[fmt(n?tot.engagements/n:0),'Interactions par post (moyenne)'],[(tot.reached?tot.impressions/tot.reached:0).toLocaleString('fr-BE',{minimumFractionDigits:1,maximumFractionDigits:1}),'Impressions par personne touchée']];
     const ew=(FW-2*0.14)/3,ey=Math.max(1.95+ch+0.2,5.4);
-    add('mois','Mois par mois',[F('mois-title','Titre'),F('mois-text','Lecture (**gras** avec deux étoiles)',4)],[
-      frame('Évolution',T('mois-title')),
+    add('mois','Mois par mois',[F('mois-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('mois-title','Titre'),F('mois-note-title','Titre du bloc de droite',1),F('mois-text','Lecture (**gras** avec deux étoiles)',4)],[
+      frame(T('mois-eyebrow'),T('mois-title')),
       G('tableau','Tableau mensuel',card(X0,1.95,tw,ch),{k:'table',x:X0+0.15,y:2.1,w:tw-0.3,colW:[2.5,1.6,1.6,1.6].map(v=>v*(tw-0.3)/7.3),rowH:rh,rows,totalRow:1,fs:12}),
-      G('lecture','Lecture',card(X0+tw+0.14,1.95,FW-tw-0.14,ch),h2(X0+tw+0.34,2.07,3.5,'Lecture'),
+      G('lecture','Lecture',card(X0+tw+0.14,1.95,FW-tw-0.14,ch),h2(X0+tw+0.34,2.07,3.5,T('mois-note-title')),
         txt({x:X0+tw+0.34,y:2.5,w:FW-tw-0.54,h:ch-0.7,text:T('mois-text'),s:12.5,c:DKC.ink2,va:'top'})),
       extra.map(([v,l],i)=>G('moyenne-'+(i+1),'Indicateur : '+l,kpi(X0+i*(ew+0.14),ey,ew,1.2,l,v,false)))]);
   }
@@ -235,8 +240,8 @@ function deckSpecs(s){
     const rows=[['Post','Impressions','Touchées','Interactions','Engagement','Vues profil'],['Total',fmt(tot.impressions),fmt(tot.reached),fmt(tot.engagements),pctFmt(avgRate),fmt(tot.profileViews)],
       ...list.map(x=>[dkTrunc(dkTitle(x),46),fmt(x.impressions),fmt(x.reached),fmt(x.engagements),pctFmt(rate(x)),fmt(x.profileViews)])];
     const ty=2.1,tb=ty+rh*rows.length;
-    add('posts','Tous les posts',[F('posts-title','Titre'),F('posts-text','Commentaire sous le tableau',3)],[
-      frame('Hebdomadaire',T('posts-title')),
+    add('posts','Tous les posts',[F('posts-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('posts-title','Titre'),F('posts-text','Commentaire sous le tableau',3)],[
+      frame(T('posts-eyebrow'),T('posts-title')),
       G('tableau','Tableau des posts',card(X0,1.95,FW,4.9),
         {k:'table',x:X0+0.15,y:ty,w:FW-0.3,colW:[4.9,1.4,1.3,1.5,1.4,1.4].map(v=>v*(FW-0.3)/11.9),rowH:rh,rows,totalRow:1,fs:rh<0.33?10:11.5}),
       G('commentaire','Commentaire',txt({x:X0+0.2,y:Math.min(6.2,tb+0.12),w:FW-0.4,h:0.55,text:T('posts-text'),s:12,c:DKC.ink2,va:'top'}))]);
@@ -247,11 +252,11 @@ function deckSpecs(s){
     const t5=best.slice(0,5);
     const rows=[['Sujet','Publié le','Impressions','Interactions','Engagement'],...t5.map(x=>[dkTrunc(dkTitle(x),44),dateFr(x.date,{day:'numeric',month:'short'}),fmt(x.impressions),fmt(x.engagements),pctFmt(rate(x))]),
       ['Total',' ',fmt(t5.reduce((a,x)=>a+x.impressions,0)),fmt(t5.reduce((a,x)=>a+x.engagements,0)),pctFmt(t5.length?t5.reduce((a,x)=>a+rate(x),0)/t5.length:0)]];
-    add('top','5 meilleurs posts',[F('top-title','Titre'),F('top-text','Commentaire',4)],[
-      frame('Classement',T('top-title')),
-      G('graphique','Graphique des impressions par post',card(X0,1.95,6.0,2.65),h2(X0+0.2,2.05,5,'Impressions par post'),
+    add('top','5 meilleurs posts',[F('top-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('top-title','Titre'),F('top-chart-title','Titre du graphique',1),F('top-note-title','Titre du bloc de droite',1),F('top-text','Commentaire',4)],[
+      frame(T('top-eyebrow'),T('top-title')),
+      G('graphique','Graphique des impressions par post',card(X0,1.95,6.0,2.65),h2(X0+0.2,2.05,5,T('top-chart-title')),
         {k:'chart',type:'hbar',x:X0+0.15,y:2.4,w:5.7,h:2.1,labels:t5.map(x=>dkTrunc(dkTitle(x),32)),values:t5.map(x=>x.impressions),color:DKC.orange}),
-      G('ressort','Ce qui ressort',card(X0+6.14,1.95,FW-6.14,2.65),h2(X0+6.34,2.05,5,'Ce qui ressort'),
+      G('ressort','Ce qui ressort',card(X0+6.14,1.95,FW-6.14,2.65),h2(X0+6.34,2.05,5,T('top-note-title')),
         txt({x:X0+6.34,y:2.5,w:FW-6.54,h:2.0,text:T('top-text'),s:12.5,c:DKC.ink2,va:'top'})),
       G('tableau','Tableau des 5 meilleurs posts',card(X0,4.75,FW,2.1),
         {k:'table',x:X0+0.15,y:4.85,w:FW-0.3,colW:[4.6,1.5,1.9,1.9,1.9].map(v=>v*(FW-0.3)/11.8),rowH:0.285,rows,totalRow:rows.length-1,fs:10.5})]);
@@ -266,8 +271,8 @@ function deckSpecs(s){
       const row=i<3?0:1,cols=row?2:3,col=row?i-3:i,w=(FW-(cols-1)*0.14)/cols,x=X0+col*(w+0.14),y=row?4.82:2.62,h=row?2.03:2.08;
       return G('donut-'+(i+1),'Audience : '+title,card(x,y,w,h),h2(x+0.2,y+0.08,w-0.4,title),
         {k:'chart',type:'donut',x:x+0.1,y:y+0.44,w:w-0.2,h:h-0.52,names:top.map(t=>dkTrunc(t[0],i<3?22:34)),values:vals,colors:DK_PAL.slice(0,top.length)});});
-    add('aud','Audience',[F('aud-title','Titre'),F('aud-text','Commentaire',4)],[
-      frame('Audience',T('aud-title')),
+    add('aud','Audience',[F('aud-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('aud-title','Titre'),F('aud-text','Commentaire',4)],[
+      frame(T('aud-eyebrow'),T('aud-title')),
       G('intro','Commentaire',txt({x:X0,y:1.86,w:FW,h:0.66,text:T('aud-text'),s:12,c:DKC.brand,va:'middle'})),
       cards]);
   }
@@ -275,15 +280,15 @@ function deckSpecs(s){
   /* 7 · retours directs (seulement si des captures sont ajoutées) */
   if(deckImgs.length){
     const k=deckImgs.length,w=Math.min(4.0,(FW-(k-1)*0.14)/k);
-    add('ret','Retours directs',[F('retours-title','Titre'),F('retours-text','Texte d’introduction',3)],[
-      frame('Retours',T('retours-title')),
+    add('ret','Retours directs',[F('retours-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('retours-title','Titre'),F('retours-text','Texte d’introduction',3)],[
+      frame(T('retours-eyebrow'),T('retours-title')),
       G('intro','Texte d’introduction',txt({x:X0,y:1.88,w:FW,h:0.7,text:T('retours-text'),s:13,c:DKC.brand,va:'middle'})),
       deckImgs.map((src,i)=>{const x=X0+i*(w+0.14);return G('capture-'+(i+1),'Capture '+(i+1),card(x,2.7,w,4.15),{k:'img',src,x:x+0.12,y:2.82,w:w-0.24,h:3.91,fit:'contain'});})]);
   }
 
   /* 8 · conclusion */
-  add('concl','Conclusion',[F('concl-title','Titre'),F('concl-bullets','Points (une ligne = une puce)',5),F('concl-quote','Phrase de fin',3)],[
-    frame('Pour finir',T('concl-title')),
+  add('concl','Conclusion',[F('concl-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('concl-title','Titre'),F('concl-bullets','Points (une ligne = une puce)',5),F('concl-quote','Phrase de fin',3)],[
+    frame(T('concl-eyebrow'),T('concl-title')),
     G('points','Points de conclusion',card(X0,1.95,7.7,3.55),txt({x:X0+0.3,y:2.2,w:7.1,h:3.1,text:T('concl-bullets'),s:14,bullets:true,c:DKC.brand,va:'top'})),
     G('kpi-1','Chiffre clé : Impressions',kpi(X0+7.84,1.95,FW-7.84,1.1,'Impressions',fmt(tot.impressions),true)),
     G('kpi-2','Chiffre clé : Interactions',kpi(X0+7.84,3.15,FW-7.84,1.1,'Interactions',fmt(tot.engagements),false)),
@@ -293,13 +298,13 @@ function deckSpecs(s){
       {k:'img',src:'Publicis-tags/image 15.png',x:X0+FW-1.3,y:5.78,w:1.0,h:1.07,fit:'contain'}):[]]);
 
   /* 9 · remerciements : même composition que la couverture */
-  add('thanks','Remerciements',[F('thanks-title','Titre',1),F('thanks-text','Message',3),F('thanks-contact','Contact')],[
+  add('thanks','Remerciements',[F('thanks-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('thanks-brand','Mention en haut à gauche',1),F('thanks-title','Titre',1),F('thanks-text','Message',3),F('thanks-contact','Contact')],[
     G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
     G('ecusson','Écusson Publicis',{k:'img',src:'Publicis-tags/image 15.png',x:9.35,y:0.9,w:3.0,h:3.2,fit:'contain'}),
     G('tagline','« The Power Of One »',{k:'img',src:'Publicis-tags/image 8.png',x:9.35,y:4.35,w:3.0,h:2.25,fit:'contain'}),
-    G('marque','Nom de l’agence',{k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:'PUBLICIS GROUPE BELGIUM',s:11,b:true,c:DKC.pink,sp:3,va:'middle'}),
+    G('marque','Nom de l’agence',{k:'text',x:0.9,y:0.8,w:6.5,h:0.35,text:T('thanks-brand').toUpperCase(),s:11,b:true,c:DKC.pink,sp:3,va:'middle'}),
     G('titre','Titre',
-      {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:'POUR FINIR',s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
+      {k:'text',x:0.9,y:2.45,w:6,h:0.3,text:T('thanks-eyebrow').toUpperCase(),s:12,b:true,c:DKC.orange,sp:3,va:'middle'},
       {k:'rect',x:0.9,y:2.9,w:0.1,h:1.3,fill:DKC.orange},
       {k:'text',x:1.25,y:2.85,w:7.0,h:1.4,text:T('thanks-title'),s:58,b:true,f:'h',c:DKC.bg,va:'middle'}),
     G('message','Message',txt({x:1.25,y:4.55,w:6.9,h:1.15,text:T('thanks-text'),s:15,c:DKC.pink,va:'top'})),
