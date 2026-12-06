@@ -178,8 +178,7 @@ function deckSpecs(s){
   {
     const net=(deckSnap&&deckSnap.network)||liNetwork,manual=T('cover-network');
     const netCard=manual?[manual,T('cover-network-label')||'Personnes dans mon réseau']:net&&net.followers?[fmt(net.followers),T('cover-network-label')||'Mon réseau (abonnés)']:[String(n),n>1?'Publications':'Publication'];
-    const kc=[[fmt(tot.impressions),'Impressions'],[fmt(tot.reached),'Personnes touchées'],[pctFmt(rate(tot)),'Engagement moyen'],netCard];
-    const kw=(7.3-3*0.12)/4;
+    const kc=[netCard],kw=3.1;
     add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte'),F('cover-network','Taille du réseau : nombre à afficher (laisse vide pour reprendre LinkedIn)',1),F('cover-network-label','Libellé de la carte réseau (vide = « Mon réseau (abonnés) »)',1)],[
       G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
       G('lion','Tête de lion',{k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'}),
@@ -193,8 +192,8 @@ function deckSpecs(s){
         txt({x:1.25,y:4.7,w:7.0,h:0.4,text:T('cover-sub'),s:17,c:DKC.pink,va:'middle'}),
         txt({x:1.25,y:5.1,w:7.0,h:0.35,text:T('cover-meta'),s:11.5,c:'E9DCE2',va:'middle'})),
       kc.map(([v,l],i)=>{const x=0.9+i*(kw+0.12);return G('kpi-'+(i+1),'Chiffre clé : '+l,card(x,5.8,kw,1.05,{fill:'741B47',line:'8E3560'}),
-        {k:'text',x:x+0.15,y:5.88,w:kw-0.3,h:0.28,text:l,s:9.5,c:DKC.pink,va:'middle'},
-        {k:'text',x:x+0.15,y:6.15,w:kw-0.3,h:0.6,text:v,s:24,b:true,f:'h',c:DKC.bg,va:'middle'});})],DKC.brand,true);
+        {k:'text',x:x+0.2,y:5.9,w:kw-0.4,h:0.3,text:l,s:11,c:DKC.pink,va:'middle'},
+        {k:'text',x:x+0.2,y:6.18,w:kw-0.4,h:0.6,text:v,s:30,b:true,f:'h',c:DKC.bg,va:'middle'});})],DKC.brand,true);
   }
 
   /* 1 · objectif */
