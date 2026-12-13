@@ -39,6 +39,8 @@ function deckStale(){return JSON.stringify(sorted().map(p=>dkSigRow(p,titleOf(p)
 function saveDeckImgs(){try{localStorage.setItem('li-deck-imgs',JSON.stringify(deckImgs));}catch(e){}dkWrite('deckImgs',deckImgs);}
 
 const DKC={brand:'5C0530',orange:'FF3D00',peri:'7280F0',lime:'B9E27A',pink:'F9C0E6',bg:'FDFAE8',surf:'FFFEF6',surf2:'F3EED6',line:'E9E2C6',ink2:'6B5360',ink3:'9A8A90',good:'2E7D4F',bad:'D23A0E',periSoft:'E3E6FC',limeDark:'7BAF3A',white:'FFFFFF'};
+// Croissance du réseau sur la durée du stage (relevée sur le profil LinkedIn)
+const DK_FOL_START=600,DK_FOL_END=1500;
 const DK_HEAD='Cambria',DK_BODY='Montserrat';
 const DK_FH="Cambria,Caladea,Georgia,serif",DK_FB="Montserrat,'Segoe UI',Arial,sans-serif";
 const DK_PAL=[DKC.orange,DKC.peri,DKC.lime,DKC.pink,DKC.brand];
@@ -77,19 +79,16 @@ function deckDefaults(s){
   const pc=v=>Math.round(v).toLocaleString('fr-BE')+' %';
   const sect=(aud['Secteur']||[]).slice(0,2).map(x=>frInd(x[0])).join(' et ');
   const loc=(aud['Localisation']||[])[0],comp=(aud['Entreprise']||[])[0];
-  const months=monthlyGroups(s),bestMonth=[...months].sort((a,b)=>b.impressions-a.impressions)[0];
   const topRate=[...s].filter(x=>x.impressions>=300).sort((a,b)=>rate(b)-rate(a))[0];
   const shareTop=top&&tot.impressions?pc(top.impressions/tot.impressions*100):'';
   const exTop=n>1?Math.round((tot.impressions-top.impressions)/(n-1)):0;
   const top5=best.slice(0,5).reduce((a,x)=>a+x.impressions,0);
-  const lastTwo=months.slice(-2);
-  const trend=lastTwo.length===2?` ${lastTwo[0].label} et ${lastTwo[1].label} se stabilisent autour de ${fmt((lastTwo[0].impressions+lastTwo[1].impressions)/2)} impressions, avec un engagement ${rate(lastTwo[1])>=rate(lastTwo[0])?'en hausse':'en retrait'} (${pctFmt(rate(lastTwo[0]))} puis ${pctFmt(rate(lastTwo[1]))}).`:'';
   return {
     'cover-eyebrow':'Bilan LinkedIn','cover-brand':'Publicis Groupe Belgium',
     'thanks-eyebrow':'Pour finir','thanks-brand':'Publicis Groupe Belgium',
-    'obj-eyebrow':'Bilan de stage · Publicis Groupe Belgium','vis-eyebrow':'Visibilité','mois-eyebrow':'Évolution','posts-eyebrow':'Hebdomadaire',
+    'obj-eyebrow':'Bilan de stage · Publicis Groupe Belgium','vis-eyebrow':'Visibilité','posts-eyebrow':'Hebdomadaire',
     'top-eyebrow':'Classement','aud-eyebrow':'Audience','retours-eyebrow':'Retours','concl-eyebrow':'Pour finir',
-    'vis-note-title':'Ce que j’en retiens','mois-note-title':'Lecture','top-chart-title':'Impressions par post','top-note-title':'Ce qui ressort',
+    'vis-note-title':'Ce que j’en retiens','top-chart-title':'Impressions par post','top-note-title':'Ce qui ressort',
     'cover-impr':'','cover-impr-label':'','cover-react':'','cover-react-label':'',
     'cover-title':'Bilan LinkedIn de mon stage',
     'cover-sub':'Jelisa Harris · Publicis Groupe Belgium',
@@ -107,9 +106,7 @@ function deckDefaults(s){
       top?`Le post d’annonce concentre ${shareTop} des impressions ; hors ce pic, la moyenne est de ${fmt(exTop)} impressions par post.`:'',
       `Engagement moyen de ${pctFmt(rate(tot))} sur ${fmt(tot.engagements)} interactions, stable d’un post à l’autre.`,
       netPct!=null?`${netPct} % des impressions viennent de personnes hors de mon réseau.`:'',
-      `${fmt(tot.followers)} abonnés gagnés seulement : la visibilité se convertit encore peu en abonnements.`].filter(Boolean).join('\n'),
-    'mois-title':'Mois par mois',
-    'mois-text':bestMonth?`**${bestMonth.label}** reste le mois le plus fort (${fmt(bestMonth.impressions)} impressions), porté par le post d’annonce.${trend}`:'',
+      `Mon réseau est passé de ${fmt(DK_FOL_START)} à ${fmt(DK_FOL_END)} abonnés : la visibilité se convertit en abonnements.`].filter(Boolean).join('\n'),
     'posts-title':'Tous les posts, semaine par semaine',
     'posts-text':top?`« ${dkTrunc(dkTitle(top),50)} » arrive en tête (${fmt(top.impressions)} impressions).${topRate&&topRate!==top?` Le meilleur taux d’engagement revient à « ${dkTrunc(dkTitle(topRate),40)} » (${pctFmt(rate(topRate))}) : la portée et la discussion ne vont pas toujours ensemble.`:''}`:'',
     'top-title':'Les 5 meilleurs posts',
@@ -122,8 +119,9 @@ function deckDefaults(s){
     'concl-bullets':[
       `Objectif de visibilité atteint : ${fmt(tot.impressions)} impressions et ${fmt(tot.reached)} personnes touchées en ${n} semaines.`,
       `Un engagement stable (${pctFmt(rate(tot))})${netPct!=null?` et ${netPct} % d’impressions hors réseau`:''}.`,
+      `Croissance du réseau : de ${fmt(DK_FOL_START)} à ${fmt(DK_FOL_END)} abonnés (+${fmt(DK_FOL_END-DK_FOL_START)}) en ${n} semaines, soit ${(DK_FOL_END/DK_FOL_START).toLocaleString('fr-BE',{maximumFractionDigits:1})} fois plus de personnes qui suivent mon actualité.`,
       'Les contenus personnels portent le plus : c’est la ligne éditoriale à conserver.',
-      'Axes de progression : convertir davantage en abonnés et élargir l’audience aux étudiants.'].join('\n'),
+      'Axe de progression : continuer à élargir l’audience, notamment auprès des étudiants.'].join('\n'),
     'concl-quote':'Ces publications donnent à voir l’agence de l’intérieur et contribuent à renforcer sa crédibilité auprès des futurs talents.'
   };
 }
@@ -214,7 +212,7 @@ function deckSpecs(s){
   /* 2 · visibilité : les 5 chiffres clés et le graphique d'évolution du site */
   {
     const netPct=deckNetPct(s);
-    const kp=[[fmt(tot.impressions),'Impressions totales',true],[pctFmt(rate(tot)),"Taux d'engagement moyen"],[fmt(tot.profileViews),'Vues du profil totales'],[fmt(tot.followers),'Abonnés gagnés'],...(netPct!=null?[[netPct+' %','Impressions hors du réseau']]:[])];
+    const kp=[[fmt(tot.impressions),'Impressions totales',true],[pctFmt(rate(tot)),"Taux d'engagement moyen"],[fmt(tot.profileViews),'Vues du profil totales'],['+'+fmt(DK_FOL_END-DK_FOL_START),`Abonnés gagnés (${fmt(DK_FOL_START)} → ${fmt(DK_FOL_END)})`],...(netPct!=null?[[netPct+' %','Impressions hors du réseau']]:[])];
     const kw=(FW-(kp.length-1)*0.14)/kp.length,cw=7.6;
     add('vis','Visibilité',[F('vis-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('vis-title','Titre'),F('vis-intro','Phrase d’introduction (**gras** avec deux étoiles)',3),F('vis-note-title','Titre du bloc de droite',1),F('vis-bullets','Ce que j’en retiens (une ligne = une puce)',6)],[
       frame(T('vis-eyebrow'),T('vis-title')),
@@ -224,20 +222,6 @@ function deckSpecs(s){
         {k:'chart',type:'evo',x:X0+0.15,y:4.1,w:cw-0.3,h:2.65,labels:months.map(m=>m.label),impressions:months.map(m=>m.impressions),rates:months.map(m=>rate(m)),interactions:months.map(m=>m.engagements)}),
       G('retenir','Ce que j’en retiens',card(X0+cw+0.14,4.0,FW-cw-0.14,2.85),h2(X0+cw+0.34,4.1,3.2,T('vis-note-title')),
         txt({x:X0+cw+0.34,y:4.5,w:FW-cw-0.54,h:2.25,text:T('vis-bullets'),s:11.5,bullets:true,c:DKC.ink2,va:'top'}))]);
-  }
-
-  /* 3 · mois par mois (impressions, interactions, engagement) */
-  {
-    const rows=[['Mois','Impressions','Interactions','Engagement'],['Total',fmt(tot.impressions),fmt(tot.engagements),pctFmt(avgRate)],...[...months].reverse().map(m=>[m.label,fmt(m.impressions),fmt(m.engagements),pctFmt(rate(m))])];
-    const rh=0.55,th=rows.length*rh,ch=th+0.3,tw=7.6;
-    const extra=[[fmt(n?tot.impressions/n:0),'Impressions par post (moyenne)'],[fmt(n?tot.engagements/n:0),'Interactions par post (moyenne)'],[(tot.reached?tot.impressions/tot.reached:0).toLocaleString('fr-BE',{minimumFractionDigits:1,maximumFractionDigits:1}),'Impressions par personne touchée']];
-    const ew=(FW-2*0.14)/3,ey=Math.max(1.95+ch+0.2,5.4);
-    add('mois','Mois par mois',[F('mois-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('mois-title','Titre'),F('mois-note-title','Titre du bloc de droite',1),F('mois-text','Lecture (**gras** avec deux étoiles)',4)],[
-      frame(T('mois-eyebrow'),T('mois-title')),
-      G('tableau','Tableau mensuel',card(X0,1.95,tw,ch),{k:'table',x:X0+0.15,y:2.1,w:tw-0.3,colW:[2.5,1.6,1.6,1.6].map(v=>v*(tw-0.3)/7.3),rowH:rh,rows,totalRow:1,fs:12}),
-      G('lecture','Lecture',card(X0+tw+0.14,1.95,FW-tw-0.14,ch),h2(X0+tw+0.34,2.07,3.5,T('mois-note-title')),
-        txt({x:X0+tw+0.34,y:2.5,w:FW-tw-0.54,h:ch-0.7,text:T('mois-text'),s:12.5,c:DKC.ink2,va:'top'})),
-      extra.map(([v,l],i)=>G('moyenne-'+(i+1),'Indicateur : '+l,kpi(X0+i*(ew+0.14),ey,ew,1.2,l,v,false)))]);
   }
 
   /* 4 · tous les posts (vision hebdomadaire) */
@@ -298,7 +282,7 @@ function deckSpecs(s){
     G('points','Points de conclusion',card(X0,1.95,7.7,3.55),txt({x:X0+0.3,y:2.2,w:7.1,h:3.1,text:T('concl-bullets'),s:14,bullets:true,c:DKC.brand,va:'top'})),
     G('kpi-1','Chiffre clé : Impressions',kpi(X0+7.84,1.95,FW-7.84,1.1,'Impressions',fmt(tot.impressions),true)),
     G('kpi-2','Chiffre clé : Interactions',kpi(X0+7.84,3.15,FW-7.84,1.1,'Interactions',fmt(tot.engagements),false)),
-    G('kpi-3','Chiffre clé : Abonnés gagnés',kpi(X0+7.84,4.35,FW-7.84,1.15,'Abonnés gagnés',fmt(tot.followers),false)),
+    G('kpi-3','Chiffre clé : Abonnés',kpi(X0+7.84,4.35,FW-7.84,1.15,'Abonnés',`${fmt(DK_FOL_START)} → ${fmt(DK_FOL_END)}`,false)),
     T('concl-quote')?G('citation','Phrase de fin',card(X0,5.7,FW,1.15),{k:'rect',x:X0,y:5.7,w:0.08,h:1.15,fill:DKC.orange},
       txt({x:X0+0.35,y:5.75,w:FW-1.9,h:1.05,text:T('concl-quote'),s:14,i:true,c:DKC.brand,f:'h',va:'middle'}),
       {k:'img',src:'Publicis-tags/image 15.png',x:X0+FW-1.3,y:5.78,w:1.0,h:1.07,fit:'contain'}):[]]);
