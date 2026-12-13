@@ -368,7 +368,7 @@ function render(){
         ${kpi(true,fmt(tot.impressions),'Impressions totales')}
         ${kpi(false,pctFmt(rate(tot)),'Taux d\'engagement moyen')}
         ${kpi(false,fmt(tot.profileViews),'Vues du profil totales')}
-        ${kpi(false,fmt(tot.followers),'Abonnés gagnés')}
+        ${kpi(false,'+'+fmt(DK_FOL_END-DK_FOL_START),`Abonnés gagnés (${fmt(DK_FOL_START)} → ${fmt(DK_FOL_END)})`)}
         ${netPct!=null?kpi(false,netPct+' %','Impressions hors du réseau'):''}
       </div>
       ${evoChartCard(s,p)}
