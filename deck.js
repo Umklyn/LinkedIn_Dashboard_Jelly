@@ -90,7 +90,7 @@ function deckDefaults(s){
     'obj-eyebrow':'Bilan de stage · Publicis Groupe Belgium','vis-eyebrow':'Visibilité','mois-eyebrow':'Évolution','posts-eyebrow':'Hebdomadaire',
     'top-eyebrow':'Classement','aud-eyebrow':'Audience','retours-eyebrow':'Retours','concl-eyebrow':'Pour finir',
     'vis-note-title':'Ce que j’en retiens','mois-note-title':'Lecture','top-chart-title':'Impressions par post','top-note-title':'Ce qui ressort',
-    'cover-network':'','cover-network-label':'','cover-views':'','cover-views-label':'',
+    'cover-impr':'','cover-impr-label':'','cover-react':'','cover-react-label':'',
     'cover-title':'Bilan LinkedIn de mon stage',
     'cover-sub':'Jelisa Harris · Publicis Groupe Belgium',
     'cover-meta':n?`${n} publications · du ${dateFr(s[0].date,{day:'numeric',month:'long'})} au ${dateFr(s[n-1].date)}`:'',
@@ -176,12 +176,11 @@ function deckSpecs(s){
 
   /* 0 · couverture : titre et chiffres clés à gauche, panneau crème avec les visuels Publicis à droite */
   {
-    const net=(deckSnap&&deckSnap.network)||liNetwork,manual=T('cover-network');
-    const netCard=manual?[manual,T('cover-network-label')||'Personnes dans mon réseau']:net&&net.followers?[fmt(net.followers),T('cover-network-label')||'Mon réseau (abonnés)']:[String(n),n>1?'Publications':'Publication'];
-    const viewsManual=T('cover-views'),viewsLive=net&&net.profileViews;
-    const viewsCard=viewsManual?[viewsManual,T('cover-views-label')||'Vues du profil (90 jours)']:viewsLive?[fmt(viewsLive),T('cover-views-label')||'Vues du profil (90 jours)']:null;
+    const imprManual=T('cover-impr'),reactManual=T('cover-react');
+    const netCard=[imprManual||fmt(tot.impressions),T('cover-impr-label')||'Impressions totales'];
+    const viewsCard=[reactManual||fmt(tot.reactions),T('cover-react-label')||'Réactions totales'];
     const kc=[netCard,viewsCard].filter(Boolean),kw=Math.min(3.4,(7.3-(kc.length-1)*0.12)/kc.length);
-    add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte'),F('cover-network','Taille du réseau : nombre à afficher (laisse vide pour reprendre LinkedIn)',1),F('cover-network-label','Libellé de la carte réseau (vide = « Mon réseau (abonnés) »)',1),F('cover-views','Vues du profil : nombre à afficher (laisse vide pour reprendre LinkedIn)',1),F('cover-views-label','Libellé de la carte vues du profil (vide = « Vues du profil (90 jours) »)',1)],[
+    add('cover','Couverture',[F('cover-eyebrow','Surtitre (petit texte orange au-dessus du titre)',1),F('cover-brand','Mention en haut à gauche',1),F('cover-title','Titre',2),F('cover-sub','Sous-titre'),F('cover-meta','Période / contexte'),F('cover-impr','Impressions totales : nombre à afficher (laisse vide pour le calcul automatique)',1),F('cover-impr-label','Libellé de la carte impressions (vide = « Impressions totales »)',1),F('cover-react','Réactions totales : nombre à afficher (laisse vide pour le calcul automatique)',1),F('cover-react-label','Libellé de la carte réactions (vide = « Réactions totales »)',1)],[
       G('panneau','Panneau crème',{k:'rect',x:8.4,y:0,w:DK_W-8.4,h:DK_H,fill:DKC.bg}),
       G('lion','Tête de lion',{k:'img',src:'Publicis-tags/image 22.png',x:9.0,y:1.1,w:3.7,h:3.7,fit:'contain'}),
       G('sticker','Sticker « Liberté »',{k:'img',src:'Publicis-tags/image 3.png',x:9.1,y:5.15,w:3.5,h:1.25,fit:'contain'}),
